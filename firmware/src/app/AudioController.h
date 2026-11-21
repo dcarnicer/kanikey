@@ -2,6 +2,7 @@
 // AUD-03 app adapter: current voice setting, the account-scoped cache and the
 // subject views' audio hints. The decoder/player itself lives in
 // platform/AudioPlayer; screens only see an AudioHint.
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -33,8 +34,26 @@ bool audioPlay(const kk::Subject& subject);
 // passes false, because the heap is short right after a large fetch; the lesson
 // hook passes true and drains inline within 8 s under the same link and heap
 // rules. Otherwise audioTick() drains the queue one clip at a time on an idle
-// Home. Never OGG; a clip gives up after two failures.
+// Home, and a review start drains it inline (audioDrainQueued). Never OGG; a
+// clip gives up after two failures.
 void audioPrefetchBatch(const std::vector<kk::Subject>& subjects, bool drainNow = false);
+
+// Called before each clip of an inline drain with the clips tried so far and the
+// queue size when the drain started. Returning false stops the drain (Esc).
+using AudioClipStep = bool (*)(size_t tried, size_t total);
+
+// Review start (AUD-02): queues the playable subjects of `subjects` that have no
+// clip on the card and returns the clips waiting. Returns 0, having downloaded
+// and queued nothing, when a drain could not run now (offline, no card, a sync
+// or API session open, the token gated).
+size_t audioQueueSessionClips(const std::vector<kk::Subject>& subjects);
+
+// Downloads the queued clips in this call, within the lesson hook's 8 s budget
+// and under the Home drain's link and heap rules; stops at a heap refusal or
+// when `beforeClip` returns false. Returns the clips stored. A short heap evicts
+// a review batch in RAM, so a caller that needs its batch puts it on the card
+// first.
+size_t audioDrainQueued(AudioClipStep beforeClip);
 
 // AUD-02 refill: the next audioTick() queues again the playable subjects of the
 // batch in RAM that have no clip on the card. Called after a batch loads from the

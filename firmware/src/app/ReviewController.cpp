@@ -270,6 +270,35 @@ void applyCompletion() {
     }
 }
 
+// Progress of the clip downloads before a session. Esc skips the rest; the
+// session starts either way.
+bool sessionClipStep(size_t tried, size_t total) {
+    char line[40];
+    snprintf(line, sizeof line, "Clip %u of %u   Esc: skip",
+             static_cast<unsigned>(std::min(tried + 1, total)), static_cast<unsigned>(total));
+    drawLoading("Downloading audio...", line);
+    return !sendStopRequested();
+}
+
+// AUD-02: a session downloads nothing (one clip holds the loop for ~0.7 s), and
+// a batch's clips used to wait for an idle Home. The first session after a sync
+// or a wake therefore had almost no audio (1 of 9 clips on the card, 2026-11-21).
+// The batch's missing clips now download here, before the first prompt, within
+// the lesson hook's 8 s budget. The batch goes to the card for the downloads, so
+// they run on the Home heap they were measured with, and is loaded again after.
+// Returns false only when that reload fails.
+bool downloadSessionClips() {
+    if (audioQueueSessionClips(state().cache.gBatch.subjects) == 0) return true;
+    evictCachedBatch(true);
+    const uint32_t t0 = millis();
+    const size_t stored = audioDrainQueued(sessionClipStep);
+    Serial.printf("[audio] session clips: %u stored in %u ms\n", static_cast<unsigned>(stored),
+                  static_cast<unsigned>(millis() - t0));
+    if (loadCachedBatch()) return true;
+    Serial.println("[review] batch reload after the clip downloads failed");
+    return false;
+}
+
 }  // namespace
 
 kk::ReviewOrderStrategy reviewOrderStrategy() {
@@ -861,6 +890,15 @@ void startReview() {
         // the main batch succeeded; do not start a session with a rejected token.
         setSyncIssue(401, true, 0, "Reviews");
         snprintf(state().ui.gNoticeLine, sizeof state().ui.gNoticeLine, "%s", state().ui.gNetLine);
+        state().ui.gNoticeLine2[0] = 0;
+        state().ui.gNoticeAction = NoticeAction::ReviewError;
+        state().ui.gNoticeActive = true;
+        state().display.gDirty = true;
+        return;
+    }
+    if (!downloadSessionClips()) {
+        snprintf(state().ui.gNoticeLine, sizeof state().ui.gNoticeLine,
+                 "Could not reload the reviews.");
         state().ui.gNoticeLine2[0] = 0;
         state().ui.gNoticeAction = NoticeAction::ReviewError;
         state().ui.gNoticeActive = true;

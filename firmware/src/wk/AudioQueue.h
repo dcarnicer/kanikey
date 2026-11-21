@@ -32,8 +32,10 @@ inline constexpr size_t kAudioDrainMinFree = 60 * 1024;
 
 // Minimum time between download attempts on the Home tick: after a clip (or a
 // failure) and, longer, after a heap refusal, so a short heap does not churn
-// the canvas every loop.
-inline constexpr uint32_t kAudioDrainSpacingMs = 2000;
+// the canvas every loop. 500 ms since 2026-11-21 (it was 2 s): a clip holds the
+// loop for ~0.7 s, so Home still answers a key within about one clip, and a
+// 9-clip batch is on the card in ~11 s instead of ~25 s.
+inline constexpr uint32_t kAudioDrainSpacingMs = 500;
 inline constexpr uint32_t kAudioDrainRefusedSpacingMs = 10000;
 
 struct AudioQueueItem {

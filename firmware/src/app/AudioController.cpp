@@ -96,6 +96,21 @@ bool drainScreenIdle() {
     return true;
 }
 
+// The drain's non-heap rules as they stand now.
+kk::AudioDrainState drainStateNow(bool screenIdle, uint32_t sinceAttempt, uint32_t spacingMs) {
+    kk::AudioDrainState s;
+    s.queued = !gQueue.empty();
+    s.screenIdle = screenIdle;
+    s.sessionActive = kk::wkSessionActive();
+    s.syncRunning = state().sync.gSyncing || state().sync.gSyncJob.active;
+    s.wifiUp = WiFi.status() == WL_CONNECTED;
+    s.sdOk = state().storage.gSdOk;
+    s.tokenUsable = kk::DevToken::has() && !kk::wkAuthBlocked() && kk::wkRateLimitWaitSeconds() == 0;
+    s.msSinceAttempt = sinceAttempt;
+    s.spacingMs = spacingMs;
+    return s;
+}
+
 // Downloads the head of the queue. The canvas is released only around the
 // download, as the old batch hook did, and restored afterwards.
 DrainResult drainOne(bool screenIdle, uint32_t spacingMs, uint32_t handshakeSec) {
@@ -110,17 +125,8 @@ DrainResult drainOne(bool screenIdle, uint32_t spacingMs, uint32_t handshakeSec)
     gDrainLastAttemptMs = millis();
 
     gQueue.useAccount(currentAccountKey());
-    kk::AudioDrainState s;
-    s.queued = !gQueue.empty();
-    s.screenIdle = screenIdle;
-    s.sessionActive = kk::wkSessionActive();
-    s.syncRunning = state().sync.gSyncing || state().sync.gSyncJob.active;
-    s.wifiUp = WiFi.status() == WL_CONNECTED;
-    s.sdOk = state().storage.gSdOk;
-    s.tokenUsable = kk::DevToken::has() && !kk::wkAuthBlocked() && kk::wkRateLimitWaitSeconds() == 0;
-    s.msSinceAttempt = sinceAttempt;
-    s.spacingMs = spacingMs;
-    if (!kk::audioDrainAllowed(s)) return DrainResult::NotReady;
+    if (!kk::audioDrainAllowed(drainStateNow(screenIdle, sinceAttempt, spacingMs)))
+        return DrainResult::NotReady;
 
     const bool savedFree = state().ui.gFreeCanvasForRequest;
     state().ui.gFreeCanvasForRequest = true;
@@ -245,18 +251,27 @@ void drainTick() {
     drainOne(/*screenIdle=*/true, spacing, kDrainHandshakeSec);
 }
 
-// Lesson batch hook: drains the batch's clips in this call, within the budget,
-// under the same link and heap rules. It stops at the first refusal, and the
-// rest waits for the Home tick.
-void drainInline() {
+// Lesson batch hook and review start: drains the queue in this call, within the
+// budget, under the same link and heap rules. It stops at the first refusal, or
+// when `beforeClip` (called before each clip with the clips tried so far and the
+// queue size at the start) returns false; the rest waits for the Home tick.
+// Returns the clips stored.
+size_t drainInline(AudioClipStep beforeClip = nullptr) {
     const uint32_t start = millis();
+    const size_t total = gQueue.size();
+    size_t tried = 0;
+    size_t stored = 0;
     while (!gQueue.empty()) {
         const uint32_t elapsed = millis() - start;
         if (elapsed >= kInlineDrainBudgetMs) break;
+        if (beforeClip && !beforeClip(tried, total)) break;
         const uint32_t left = std::max<uint32_t>(2, (kInlineDrainBudgetMs - elapsed) / 1000);
         const DrainResult result = drainOne(/*screenIdle=*/true, /*spacingMs=*/0, left);
+        if (result == DrainResult::Stored) ++stored;
         if (result != DrainResult::Stored && result != DrainResult::Failed) break;
+        ++tried;
     }
+    return stored;
 }
 
 // Starts the pending autoplay when every rule still holds. It re-checks the
@@ -381,6 +396,28 @@ void audioPrefetchBatch(const std::vector<kk::Subject>& subjects, bool drainNow)
     // the lesson cards need their clips at once. The same heap and link rules
     // apply, so a short heap leaves the clips for the Home tick.
     if (drainNow) drainInline();
+}
+
+size_t audioQueueSessionClips(const std::vector<kk::Subject>& subjects) {
+    // Offline, a sync running, a gated token: the inline drain would stop at
+    // once, so the caller should not move the batch for it. The queue may still
+    // be empty here; this asks whether a drain could run once it has work.
+    kk::AudioDrainState s = drainStateNow(/*screenIdle=*/true, kk::kAudioDrainNever, 0);
+    s.queued = true;
+    if (!kk::audioDrainAllowed(s)) return 0;
+    const uint32_t key = currentAccountKey();
+    if (!kk::audioCacheOpen(SD, key)) return 0;
+    gQueue.useAccount(key);
+    const QueueCounts n = queueClips(subjects);
+    if (gQueue.empty()) return 0;
+    Serial.printf("[audio] session: queued %u clips (%u already cached), %u to download\n",
+                  static_cast<unsigned>(n.queued), static_cast<unsigned>(n.cached),
+                  static_cast<unsigned>(gQueue.size()));
+    return gQueue.size();
+}
+
+size_t audioDrainQueued(AudioClipStep beforeClip) {
+    return drainInline(beforeClip);
     state().display.gDirty = true;
 }
 
