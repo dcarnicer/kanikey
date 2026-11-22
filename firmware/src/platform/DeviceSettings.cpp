@@ -2,15 +2,19 @@
 
 #include <Preferences.h>
 
-#include <cctype>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 
+#include "platform/StateFs.h"
+#include "wk/SettingsFile.h"
 #include "wk/SettingsModel.h"
 
 namespace kk {
 
 namespace {
+// The pre-STO-02 NVS namespace. Only settingsReadNvsForMigration() reads it.
 constexpr const char* kNs = "kanikey";
 constexpr const char* kKeyRule = "tzrule";
 constexpr const char* kKeyName = "tzname";
@@ -32,30 +36,26 @@ constexpr const char* kKeyAutoSync = "sy.wake";
 constexpr const char* kKeySyncFull = "sy.full";
 constexpr const char* kKeyPrefetch = "sy.prefetch";
 
-int readPreference(void* context, const char* key, int fallback) {
-    Preferences& p = *static_cast<Preferences*>(context);
-    // R4 migration: `rv.first` replaces the old `order` key. Until the user
-    // changes the value, `order` (0 Reading, 1 Meaning) supplies it.
-    if (std::strcmp(key, kKeyFirstPart) == 0) {
-        const bool hasFirst = p.isKey(kKeyFirstPart);
-        const int first = p.getInt(kKeyFirstPart, fallback);
-        return settingFirstQuestionValue(hasFirst, first, p.isKey("order"), p.getInt("order", 1));
-    }
-    return p.getInt(key, fallback);
+// The RAM state. Defaults (and the default time zone) until settingsLoadFromCard().
+struct SettingsState {
+    SettingsCache cache;
+    char tzRule[kTimeZoneRuleMax + 1] = {};
+    char tzName[kTimeZoneNameMax + 1] = {};
+    // The card file was read, or is absent, with the card mounted. Writes are
+    // allowed only then, so a save never replaces settings that were not read.
+    bool cardLoaded = false;
+    // A malformed file could not be moved aside: it stays as it is, nothing is saved.
+    bool writeBlocked = false;
+};
+
+SettingsState& settingsState() {
+    static SettingsState state;
+    return state;
 }
 
 SettingsCache& settingsCache() {
-    static SettingsCache cache;
-    static bool loaded = false;
-    if (loaded) return cache;
-    loaded = true;
-    Preferences p;
-    if (!p.begin(kNs, false)) {
-        cache.load();
-        return cache;
-    }
-    cache.load(readPreference, &p);
-    p.end();
+    SettingsCache& cache = settingsState().cache;
+    if (!cache.loaded()) cache.load();
     return cache;
 }
 
@@ -65,77 +65,177 @@ int cachedSetting(const char* key, int fallback) {
     return value;
 }
 
-bool saveInt(const char* key, int value) {
-    Preferences p;
-    if (!p.begin(kNs, false)) return false;
-    const bool ok = p.putInt(key, value) == sizeof(int32_t);
-    p.end();
-    return ok;
+// Legacy NVS read for the migration: `rv.first` replaces the old `order` key.
+// Until the user changes the value, `order` (0 Reading, 1 Meaning) supplies it.
+int readPreference(void* context, const char* key, int fallback) {
+    Preferences& p = *static_cast<Preferences*>(context);
+    if (std::strcmp(key, kKeyFirstPart) == 0) {
+        const bool hasFirst = p.isKey(kKeyFirstPart);
+        const int first = p.getInt(kKeyFirstPart, fallback);
+        return settingFirstQuestionValue(hasFirst, first, p.isKey("order"), p.getInt("order", 1));
+    }
+    return p.getInt(key, fallback);
 }
 
-// One NVS write per change, cache first so a failed write rolls back. The
-// value is not validated: only the dev idle-sleep hook bypasses the choices.
+bool cardWritable(const SettingsState& s) {
+    return s.cardLoaded && !s.writeBlocked && stateFsReady();
+}
+
+// Writes the whole document for the RAM state. stateReplace installs it, so a
+// cut leaves either the old file or the complete new one.
+bool writeCardFile(const SettingsState& s) {
+    static char buf[kSettingsFileBufferSize];
+    const size_t n = settingsFileWrite(s.cache, s.tzRule, s.tzName, buf, sizeof buf);
+    if (n == 0) return false;
+    // "w" truncates a tmp left by a cut save; the file is closed before the install.
+    File f = stateFs().open(kSettingsTmp, "w");
+    if (!f) return false;
+    const size_t wrote = f.write(reinterpret_cast<const uint8_t*>(buf), n);
+    f.close();
+    if (wrote != n) {
+        stateFs().remove(kSettingsTmp);
+        return false;
+    }
+    return stateReplace(kSettingsTmp, kSettingsPath, kSettingsBak);
+}
+
+// Reads one candidate. Missing: no file. Malformed: unreadable, too large or
+// not a valid settings document.
+SettingsFileState readCandidate(const char* path, SettingsCache* cache, SettingsFileZone* zone) {
+    if (!stateFs().exists(path)) return SettingsFileState::Missing;
+    std::vector<uint8_t> bytes;
+    if (!stateReadFile(path, 0, kSettingsFileMax, &bytes)) return SettingsFileState::Malformed;
+    return settingsFileParse(reinterpret_cast<const char*>(bytes.data()), bytes.size(), cache,
+                             zone);
+}
+
+// The malformed file is kept as settings.bad, never overwritten. If that name
+// is taken or the rename fails, the file stays in place and saves are blocked.
+void setAsideMalformed(SettingsState* s) {
+    fs::FS& fs = stateFs();
+    if (!fs.exists(kSettingsBad) && fs.rename(kSettingsPath, kSettingsBad)) {
+        Serial.printf("[settings] %s is malformed: moved to %s, defaults in use\n", kSettingsPath,
+                      kSettingsBad);
+        return;
+    }
+    s->writeBlocked = true;
+    Serial.printf("[settings] %s is malformed and stays in place: defaults in use, nothing saved\n",
+                  kSettingsPath);
+}
+
+// Reads the card's settings into `s`. A missing file means defaults.
+void readCardFile(SettingsState* s) {
+    SettingsCache cache;
+    cache.load();
+    SettingsFileZone zone;
+    const SettingsFileState state = readCandidate(kSettingsPath, &cache, &zone);
+    if (state == SettingsFileState::Malformed) {
+        setAsideMalformed(s);
+        cache.load();
+        zone = SettingsFileZone();
+    } else if (state == SettingsFileState::Missing) {
+        // A save cut between its two renames leaves the new file in tmp and the
+        // old one in bak. Either may be used when the main file is absent.
+        const char* const recover[] = {kSettingsTmp, kSettingsBak};
+        for (const char* path : recover) {
+            SettingsCache tryCache;
+            SettingsFileZone tryZone;
+            if (readCandidate(path, &tryCache, &tryZone) != SettingsFileState::Ok) continue;
+            cache = tryCache;
+            zone = tryZone;
+            Serial.printf("[settings] recovered from %s\n", path);
+            break;
+        }
+        if (!s->writeBlocked) Serial.println("[settings] no settings file: defaults in use");
+    } else {
+        Serial.printf("[settings] loaded from %s\n", kSettingsPath);
+    }
+    s->cache = cache;
+    std::memcpy(s->tzRule, zone.rule, sizeof s->tzRule);
+    std::memcpy(s->tzName, zone.name, sizeof s->tzName);
+    s->cardLoaded = true;
+}
+
+// Installs a change in RAM and on the card. With no writable card the RAM value
+// stays and false is returned; a failed write is rolled back and returns false.
 bool saveSettingRaw(const char* key, int value) {
+    SettingsState& s = settingsState();
     SettingsCache& cache = settingsCache();
     int previous = value;
     const bool hadPrevious = cache.get(key, &previous);
     if (hadPrevious && previous == value) return true;
     if (!cache.set(key, value)) return false;
-    if (!saveInt(key, value)) {
-        if (hadPrevious) cache.set(key, previous);
-        return false;
-    }
-    return true;
+    if (!cardWritable(s)) return false;
+    if (writeCardFile(s)) return true;
+    if (hadPrevious) cache.set(key, previous);
+    return false;
 }
 
-bool validRule(const String& rule) {
-    if (rule.isEmpty() || rule.length() > kTimeZoneRuleMax) return false;
-    for (size_t i = 0; i < rule.length(); ++i) {
-        const char c = rule[i];
-        if (isalnum(static_cast<unsigned char>(c)) || std::strchr("<>+-,./:", c)) continue;
-        return false;
+bool sameSettings(const SettingsCache& a, const SettingsCache& b) {
+    size_t count = 0;
+    const SettingDef* all = settingsAll(&count);
+    for (size_t i = 0; i < count; ++i) {
+        if (!all[i].nvsKey || !all[i].nvsKey[0]) continue;
+        int x = 0;
+        int y = 0;
+        const bool hasX = a.get(all[i].nvsKey, &x);
+        const bool hasY = b.get(all[i].nvsKey, &y);
+        if (hasX != hasY || (hasX && x != y)) return false;
     }
     return true;
-}
-
-String loadString(const char* key) {
-    Preferences p;
-    if (!p.begin(kNs, false)) return String();
-    const String value = p.isKey(key) ? p.getString(key, "") : String();
-    p.end();
-    return value;
 }
 }  // namespace
 
+bool settingsLoadFromCard() {
+    SettingsState& s = settingsState();
+    s.writeBlocked = false;
+    if (!stateFsReady()) {
+        s.cache.load();
+        std::memset(s.tzRule, 0, sizeof s.tzRule);
+        std::memset(s.tzName, 0, sizeof s.tzName);
+        s.cardLoaded = false;
+        Serial.println("[settings] no card: defaults in use, changes are not saved");
+        return false;
+    }
+    readCardFile(&s);
+    return true;
+}
+
 void settingsApplyTimeZone() {
-    String rule = loadString(kKeyRule);
-    if (!validRule(rule)) rule = kDefaultTimeZoneRule;
+    const String rule = settingsTimeZoneRule();
     setenv("TZ", rule.c_str(), 1);
     tzset();
 }
 
 String settingsTimeZoneRule() {
-    String rule = loadString(kKeyRule);
-    return validRule(rule) ? rule : String(kDefaultTimeZoneRule);
+    const SettingsState& s = settingsState();
+    return s.tzRule[0] ? String(s.tzRule) : String(kDefaultTimeZoneRule);
 }
 
-String settingsTimeZoneName() { return loadString(kKeyName); }
+String settingsTimeZoneName() { return String(settingsState().tzName); }
 
 bool settingsSaveTimeZone(const String& rule, const String& name) {
-    if (!validRule(rule)) return false;
-    Preferences p;
-    if (!p.begin(kNs, false)) return false;
-    bool ok = p.putString(kKeyRule, rule) == rule.length();
+    if (!settingsFileValidRule(rule.c_str(), rule.length())) return false;
+    SettingsState& s = settingsState();
+    char oldRule[kTimeZoneRuleMax + 1];
+    char oldName[kTimeZoneNameMax + 1];
+    std::memcpy(oldRule, s.tzRule, sizeof oldRule);
+    std::memcpy(oldName, s.tzName, sizeof oldName);
+
     const String clean = name.length() > kTimeZoneNameMax ? name.substring(0, kTimeZoneNameMax) : name;
-    ok = ok && p.putString(kKeyName, clean) == clean.length();
-    p.end();
-    if (ok) {
-        setenv("TZ", rule.c_str(), 1);
-        tzset();
-        Serial.printf("[setup] time zone %s (%s)\n", clean.length() ? clean.c_str() : "-",
-                      rule.c_str());
+    std::snprintf(s.tzRule, sizeof s.tzRule, "%s", rule.c_str());
+    std::snprintf(s.tzName, sizeof s.tzName, "%s", clean.c_str());
+    const bool writable = cardWritable(s);
+    if (writable && !writeCardFile(s)) {
+        std::memcpy(s.tzRule, oldRule, sizeof s.tzRule);
+        std::memcpy(s.tzName, oldName, sizeof s.tzName);
+        return false;
     }
-    return ok;
+    setenv("TZ", rule.c_str(), 1);
+    tzset();
+    Serial.printf("[setup] time zone %s (%s)%s\n", clean.length() ? clean.c_str() : "-",
+                  rule.c_str(), writable ? "" : ", not saved (no card)");
+    return writable;
 }
 
 bool settingsGetInt(const char* nvsKey, int* out) {
@@ -151,19 +251,25 @@ bool settingsSetInt(const char* nvsKey, int value) {
 }
 
 bool settingsResetAll() {
+    SettingsState& s = settingsState();
+    SettingsCache& cache = settingsCache();
+    const SettingsCache before = cache;
+    cache.load();
+    if (sameSettings(before, cache)) return true;
+    if (!cardWritable(s)) return false;
+    if (writeCardFile(s)) return true;
+    s.cache = before;
+    return false;
+}
+
+bool settingsReadNvsForMigration(SettingsCache* out, String* tzRule, String* tzName) {
+    if (!out) return false;
     Preferences p;
-    if (!p.begin(kNs, false)) return false;
-    size_t count = 0;
-    const SettingDef* all = settingsAll(&count);
-    for (size_t i = 0; i < count; ++i)
-        if (all[i].nvsKey && all[i].nvsKey[0]) p.remove(all[i].nvsKey);
-    // The legacy R4 key would otherwise resurrect Reading first on the next
-    // boot, because rv.first is now absent and the migration falls back to it.
-    p.remove("order");
+    if (!p.begin(kNs, true)) return false;
+    out->load(readPreference, &p);
+    if (tzRule) *tzRule = p.isKey(kKeyRule) ? p.getString(kKeyRule, "") : String();
+    if (tzName) *tzName = p.isKey(kKeyName) ? p.getString(kKeyName, "") : String();
     p.end();
-    // The token, time zone and display name stay; only settings keys were
-    // removed, and the cache now returns every default without a reboot.
-    settingsCache().load();
     return true;
 }
 
