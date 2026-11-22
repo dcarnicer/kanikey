@@ -267,23 +267,29 @@ void drainTick() {
 // queue size at the start) returns false; the rest waits for the Home tick.
 // Returns the clips stored.
 size_t drainInline(AudioClipStep beforeClip = nullptr) {
-    // MEM-30: one TLS connection for the clips of this drain. The guard closes it
-    // on every return, so the review reload and the lesson cards get the heap back.
-    kk::AudioCacheBurst burst;
     const uint32_t start = millis();
     const size_t total = gQueue.size();
     size_t tried = 0;
     size_t stored = 0;
-    while (!gQueue.empty()) {
-        const uint32_t elapsed = millis() - start;
-        if (elapsed >= kInlineDrainBudgetMs) break;
-        if (beforeClip && !beforeClip(tried, total)) break;
-        const uint32_t left = std::max<uint32_t>(2, (kInlineDrainBudgetMs - elapsed) / 1000);
-        const DrainResult result = drainOne(/*screenIdle=*/true, /*spacingMs=*/0, left);
-        if (result == DrainResult::Stored) ++stored;
-        if (result != DrainResult::Stored && result != DrainResult::Failed) break;
-        ++tried;
+    {
+        // MEM-30: one TLS connection for the clips of this drain. The block is the
+        // burst: its guard closes the connection when the block ends, before the
+        // canvas comes back below. The loop has no return, so every exit reaches it.
+        kk::AudioCacheBurst burst;
+        while (!gQueue.empty()) {
+            const uint32_t elapsed = millis() - start;
+            if (elapsed >= kInlineDrainBudgetMs) break;
+            if (beforeClip && !beforeClip(tried, total)) break;
+            const uint32_t left = std::max<uint32_t>(2, (kInlineDrainBudgetMs - elapsed) / 1000);
+            const DrainResult result = drainOne(/*screenIdle=*/true, /*spacingMs=*/0, left);
+            if (result == DrainResult::Stored) ++stored;
+            if (result != DrainResult::Stored && result != DrainResult::Failed) break;
+            ++tried;
+        }
     }
+    // The canvas is restored once, now that the TLS heap is freed. drainOne's own
+    // requestAfter() did nothing inside the burst.
+    requestAfter();
     return stored;
 }
 
@@ -430,8 +436,7 @@ size_t audioQueueSessionClips(const std::vector<kk::Subject>& subjects) {
 }
 
 size_t audioDrainQueued(AudioClipStep beforeClip) {
-    return drainInline(beforeClip);
-    state().display.gDirty = true;
+    return drainInline(beforeClip);  // drainOne() sets gDirty for each clip it tried
 }
 
 }  // namespace kk::app

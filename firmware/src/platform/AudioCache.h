@@ -41,6 +41,10 @@ uint32_t audioCacheFetchClip(fs::FS& sd, uint32_t subjectId, uint8_t voice, cons
 void audioCacheBeginBurst();
 void audioCacheEndBurst();
 
+// True while a burst is open. The app keeps the canvas released meanwhile and
+// restores it once, after the burst (AppUi requestAfter()).
+bool audioCacheBurstActive();
+
 // True when the next audioCacheFetchClip() for this URL reuses the open
 // connection. The heap rule for that clip is the smaller one (wk/AudioKeepAlive).
 bool audioCacheWillReuse(const char* url);

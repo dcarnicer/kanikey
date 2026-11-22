@@ -323,6 +323,8 @@ bool downloadClip(fs::FS& sd, const AudioEntry& entry, const String& url, uint32
 
 void audioCacheBeginBurst() { ++gBurst.depth; }
 
+bool audioCacheBurstActive() { return gBurst.depth > 0; }
+
 void audioCacheEndBurst() {
     if (gBurst.depth == 0) return;
     if (--gBurst.depth > 0) return;
