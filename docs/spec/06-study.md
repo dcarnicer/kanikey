@@ -2,8 +2,9 @@
 
 **Implementation (2026-11-06).** STUDY-01's detection and STUDY-02's
 critical-first order are live. A full sync adds a non-critical `Critical` row,
-fetches paginated `/review_statistics?percentages_less_than=75&hidden=false`,
-joins the active assignments and stores the list in `/state/critical.bin`.
+fetches paginated `/review_statistics?percentages_less_than=75&hidden=false`
+(a page cut by the 32 KB body cap keeps its complete records and the next request
+starts after the last one, MEM-21), joins the active assignments and stores the list in `/state/critical.bin`.
 Hidden statistics, assignments and burned items are dropped. S1/S2 are in
 Settings (`Critical below` 60/70/75/80/90%, `Critical min` 3/5/10, defaults
 75% and 5). Settings › `Critical first` (`rv.critical`, default Off) puts due

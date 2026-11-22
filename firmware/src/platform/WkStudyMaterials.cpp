@@ -29,7 +29,7 @@ std::vector<StudyMaterial> fetchStudyMaterials(const String& token,
     for (size_t begin = 0; begin < subjectIds.size(); begin += batch) {
         const size_t end = std::min(subjectIds.size(), begin + batch);
         const String path = "/v2/study_materials?subject_ids=" + idList(subjectIds, begin, end);
-        WkJsonResult r = wkGetJsonRetry(path, token, 32768, 12000);
+        WkStudyMaterialsResult r = wkGetStudyMaterialsRetry(path, token, 32768, 12000);
         if (r.http.httpCode != 200) {
             Serial.printf("[study] HTTP %d for %u ids\n", r.http.httpCode,
                           static_cast<unsigned>(end - begin));
@@ -50,10 +50,10 @@ std::vector<StudyMaterial> fetchStudyMaterials(const String& token,
                           static_cast<unsigned>(r.http.body.size()), r.http.truncated ? 1 : 0);
             continue;
         }
-        std::vector<StudyMaterial> part = parseStudyMaterials(r.json);
-        Serial.printf("[study] %u materials for %u ids\n", static_cast<unsigned>(part.size()),
+        Serial.printf("[study] %u materials for %u ids\n",
+                      static_cast<unsigned>(r.materials.size()),
                       static_cast<unsigned>(end - begin));
-        for (StudyMaterial& m : part) out.push_back(std::move(m));
+        for (StudyMaterial& m : r.materials) out.push_back(std::move(m));
     }
     return out;
 }

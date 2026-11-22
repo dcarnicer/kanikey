@@ -4,6 +4,7 @@
 // the detail cards can use them offline. Pure C++.
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "wk/Json.h"
@@ -20,6 +21,11 @@ struct StudyMaterial {
 };
 
 std::vector<StudyMaterial> parseStudyMaterials(const JsonValue& root);
+
+// Streaming counterpart of parseStudyMaterials (MEM-21): the same records from
+// a body without a JSON DOM. Returns false on a truncated or malformed body and
+// clears `out`; a valid body with no data array returns true and no records.
+bool parseStudyMaterialsStream(std::string_view body, std::vector<StudyMaterial>* out);
 
 // Moves notes and synonyms into matching subjects (MEM-17: no copies). Each
 // material goes to one subject; the moved fields are left empty in `materials`,
