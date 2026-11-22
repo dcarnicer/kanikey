@@ -1,17 +1,15 @@
 #include "platform/CacheStore.h"
 
 #include <Arduino.h>
-#include <LittleFS.h>
 
 #include <cstring>
+
+#include "platform/StateFs.h"
 
 namespace kk {
 
 namespace {
 
-constexpr const char* kSnapshotPath = "/state/cache.bin";
-constexpr const char* kSnapshotTmp = "/state/cache.tmp";
-constexpr const char* kSnapshotBak = "/state/cache.bak";
 constexpr const char* kSubjectsPath = "/kanikey/cache/subjects.bin";
 constexpr const char* kSubjectsTmp = "/kanikey/cache/subjects.tmp";
 constexpr const char* kSubjectsBak = "/kanikey/cache/subjects.bak";
@@ -47,81 +45,24 @@ private:
     File& file_;
 };
 
-bool readFile(fs::FS& fs, const char* path, size_t maxBytes, std::vector<uint8_t>* out) {
-    if (!fs.exists(path)) return false;
-    File f = fs.open(path, "r");
-    if (!f) return false;
-    const size_t size = static_cast<size_t>(f.size());
-    if (size < kCacheHeaderBytes || size > maxBytes) {
-        f.close();
-        return false;
-    }
-    out->resize(size);
-    size_t got = 0;
-    while (got < size) {
-        const size_t n = f.read(out->data() + got, size - got);
-        if (n == 0) break;
-        got += n;
-    }
-    f.close();
-    if (got != size) {
-        out->clear();
-        return false;
-    }
-    return true;
-}
-
-// Installs a closed tmp file over `path` on LittleFS, keeping the previous file
-// as `bak`. Two renames instead of a copy (LittleFS rename replaces an existing
-// target): a power cut between them leaves the complete new file in `tmp`, and
-// cacheLoadSnapshot reads it from there (see also OutboxStore).
-bool installTmp(fs::FS& fs, const char* path, const char* tmp, const char* bak) {
-    const bool hadPath = fs.exists(path);
-    if (hadPath && !fs.rename(path, bak)) {
-        fs.remove(tmp);
-        return false;
-    }
-    if (!fs.rename(tmp, path)) {
-        if (hadPath) fs.rename(bak, path);  // put the previous file back
-        fs.remove(tmp);
-        return false;
-    }
-    return true;
-}
-
-// FAT (the SD card) refuses to rename onto an existing file, so a copy would
-// not save the remove; it would also need a second open file on a card mounted
-// with two slots, one of them held by the glyph pack. main moves to .bak, then
-// tmp to main. A power cut between the two renames leaves .bak, which the
-// loader falls back to.
-bool installTmpFat(fs::FS& fs, const char* path, const char* tmp, const char* bak) {
-    if (fs.exists(bak)) fs.remove(bak);
-    if (fs.exists(path) && !fs.rename(path, bak)) {
-        fs.remove(tmp);
-        return false;
-    }
-    if (!fs.rename(tmp, path)) {
-        fs.rename(bak, path);
-        fs.remove(tmp);
-        return false;
-    }
-    return true;
-}
-
-bool writeAtomic(fs::FS& fs, const char* path, const char* tmp, const char* bak,
+// Writes the encoded snapshot to tmp, then installs it over path with
+// stateReplace. A cut before the install leaves the old snapshot readable; a
+// cut between the renames leaves the new one in tmp (cacheLoadSnapshot reads it
+// from there).
+bool writeAtomic(const char* path, const char* tmp, const char* bak,
                  const std::vector<uint8_t>& bytes) {
     // "w" truncates a tmp file left behind by a crashed save, so no exists() +
     // remove() runs first: on this core both log an error when the file is
     // absent (FIX-26). The remove below only touches a tmp that exists.
-    File f = fs.open(tmp, "w");
+    File f = stateFs().open(tmp, "w");
     if (!f) return false;
     const size_t wrote = f.write(bytes.data(), bytes.size());
     f.close();
     if (wrote != bytes.size()) {
-        fs.remove(tmp);
+        stateFs().remove(tmp);
         return false;
     }
-    return installTmp(fs, path, tmp, bak);
+    return stateReplace(tmp, path, bak);
 }
 
 void logSubjectCache(const char* what, size_t subjects, size_t bytes, uint32_t ms) {
@@ -152,25 +93,24 @@ bool loadSubjectsFile(fs::FS& fs, const char* path, SubjectCache* out, size_t* b
 }  // namespace
 
 bool cacheLoadSnapshot(CacheSnapshot* out) {
+    // Recovery order: a complete .tmp is newer than main (see outboxLoad), then
+    // main, then .bak.
     std::vector<uint8_t> bytes;
-    if (readFile(LittleFS, kSnapshotPath, kMaxSnapshotBytes, &bytes)) {
+    if (stateReadFile(kCacheTmp, kCacheHeaderBytes, kMaxSnapshotBytes, &bytes) &&
+        decodeCacheSnapshot(bytes.data(), bytes.size(), out)) {
+        Serial.println("[cache] recovered snapshot from .tmp");
+        return true;
+    }
+    bytes.clear();
+    if (stateReadFile(kCachePath, kCacheHeaderBytes, kMaxSnapshotBytes, &bytes)) {
         if (decodeCacheSnapshot(bytes.data(), bytes.size(), out)) return true;
         Serial.println("[cache] snapshot CRC/format error");
     }
-    // A save cut between its two renames leaves the complete new snapshot in tmp.
     bytes.clear();
-    if (readFile(LittleFS, kSnapshotTmp, kMaxSnapshotBytes, &bytes)) {
-        if (decodeCacheSnapshot(bytes.data(), bytes.size(), out)) {
-            Serial.println("[cache] recovered snapshot from .tmp");
-            return true;
-        }
-    }
-    bytes.clear();
-    if (readFile(LittleFS, kSnapshotBak, kMaxSnapshotBytes, &bytes)) {
-        if (decodeCacheSnapshot(bytes.data(), bytes.size(), out)) {
-            Serial.println("[cache] recovered snapshot from .bak");
-            return true;
-        }
+    if (stateReadFile(kCacheBak, kCacheHeaderBytes, kMaxSnapshotBytes, &bytes) &&
+        decodeCacheSnapshot(bytes.data(), bytes.size(), out)) {
+        Serial.println("[cache] recovered snapshot from .bak");
+        return true;
     }
     return false;
 }
@@ -181,8 +121,8 @@ bool cacheSaveSnapshot(const CacheSnapshot& snapshot) {
         Serial.println("[cache] snapshot encode failed");
         return false;
     }
-    LittleFS.mkdir("/state");
-    if (!writeAtomic(LittleFS, kSnapshotPath, kSnapshotTmp, kSnapshotBak, bytes)) {
+    stateEnsureDirs();
+    if (!writeAtomic(kCachePath, kCacheTmp, kCacheBak, bytes)) {
         Serial.println("[cache] snapshot write failed");
         return false;
     }
@@ -190,9 +130,10 @@ bool cacheSaveSnapshot(const CacheSnapshot& snapshot) {
 }
 
 void cacheClearSnapshot() {
-    if (LittleFS.exists(kSnapshotPath)) LittleFS.remove(kSnapshotPath);
-    if (LittleFS.exists(kSnapshotTmp)) LittleFS.remove(kSnapshotTmp);
-    if (LittleFS.exists(kSnapshotBak)) LittleFS.remove(kSnapshotBak);
+    fs::FS& fs = stateFs();
+    if (fs.exists(kCachePath)) fs.remove(kCachePath);
+    if (fs.exists(kCacheTmp)) fs.remove(kCacheTmp);
+    if (fs.exists(kCacheBak)) fs.remove(kCacheBak);
 }
 
 bool cacheLoadSubjects(fs::FS& sd, SubjectCache* out) {
@@ -239,7 +180,7 @@ bool cacheSaveSubjects(fs::FS& sd, const CacheMeta& meta, const std::vector<Subj
         Serial.println("[cache] subjects encode failed");
         return false;
     }
-    if (!installTmpFat(sd, kSubjectsPath, kSubjectsTmp, kSubjectsBak)) {
+    if (!stateReplace(kSubjectsTmp, kSubjectsPath, kSubjectsBak)) {
         Serial.println("[cache] subjects write failed");
         return false;
     }

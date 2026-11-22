@@ -1,7 +1,8 @@
 #pragma once
-// Persistent review journal on LittleFS: /state/journal.bin (format v2, an
-// append-only log; see wk/Journal.h). One account key owns the file. Appends
-// write only at the end of the file, so one review costs one small append.
+// Persistent review journal on the SD card: /kanikey/state/journal.bin (format
+// v2, an append-only log; see wk/Journal.h). One account key owns the file.
+// Appends write only at the end of the file, so one review costs one small
+// append. Rewrites (compaction, v1 migration) go through stateReplace.
 // Pure record/header code is in wk/Journal.h.
 #include <cstdint>
 
@@ -11,8 +12,8 @@ namespace kk {
 
 // Opens the journal for `accountKey`. With create=true a missing/corrupt file
 // is recreated; with create=false the call only reads an existing journal.
-// A v1 file of the same account is migrated to v2 on first open. False when
-// LittleFS is unavailable or the account key is empty.
+// A v1 file of the same account is migrated to v2 on first open. False when the
+// state store is not ready (no card) or the account key is empty.
 bool journalOpen(uint32_t accountKey, bool create = true);
 bool journalReady();
 uint32_t journalCount();

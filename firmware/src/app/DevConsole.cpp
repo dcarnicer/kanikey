@@ -1,6 +1,5 @@
 // The serial console and the KANIKEY_DEV asset server.
 #include <Arduino.h>
-#include <LittleFS.h>
 #include <SD.h>
 #include <SPI.h>
 #include <WiFi.h>
@@ -58,6 +57,7 @@
 #include "platform/Ota.h"
 #include "platform/PracticeStore.h"
 #include "platform/SetupPortal.h"
+#include "platform/StateFs.h"
 #include "platform/SubjectCatalog.h"
 #include "platform/WkClient.h"
 #include "platform/WkLessons.h"
@@ -1381,19 +1381,21 @@ void handleSerial() {
             }
 #ifdef KANIKEY_DEV
         } else if (state().ui.gSerialLine == "fs") {
-            // FLASH-01 probe: LittleFS total and used bytes, then every entry of
-            // the top-level /state directory with its size. Read-only.
+            // FLASH-01 probe, moved to the card for STO-01: the card's total and
+            // used bytes, then every entry of /kanikey/state with its size.
+            // Read-only.
             if (!state().storage.gFsOk) {
-                Serial.println("[fs] LittleFS not mounted");
+                Serial.println("[fs] state store not ready (no card or no /kanikey/state)");
             } else {
-                const size_t total = LittleFS.totalBytes();
-                const size_t used = LittleFS.usedBytes();
-                Serial.printf("[fs] LittleFS total %u B, used %u B, free %u B\n",
-                              static_cast<unsigned>(total), static_cast<unsigned>(used),
-                              static_cast<unsigned>(used <= total ? total - used : 0));
-                File dir = LittleFS.open("/state");
+                const uint64_t total = SD.totalBytes();
+                const uint64_t used = SD.usedBytes();
+                Serial.printf("[fs] SD total %llu B, used %llu B, free %llu B\n",
+                              static_cast<unsigned long long>(total),
+                              static_cast<unsigned long long>(used),
+                              static_cast<unsigned long long>(used <= total ? total - used : 0));
+                File dir = kk::stateFs().open(kk::kStateDir);
                 if (!dir || !dir.isDirectory()) {
-                    Serial.println("[fs] /state: missing");
+                    Serial.println("[fs] /kanikey/state: missing");
                 } else {
                     size_t files = 0;
                     size_t bytes = 0;
@@ -1407,8 +1409,8 @@ void handleSerial() {
                         Serial.printf("[fs]   %-24s %8u B\n", f.name(),
                                       static_cast<unsigned>(f.size()));
                     }
-                    Serial.printf("[fs] /state: %u files, %u B\n", static_cast<unsigned>(files),
-                                  static_cast<unsigned>(bytes));
+                    Serial.printf("[fs] /kanikey/state: %u files, %u B\n",
+                                  static_cast<unsigned>(files), static_cast<unsigned>(bytes));
                 }
                 dir.close();
             }

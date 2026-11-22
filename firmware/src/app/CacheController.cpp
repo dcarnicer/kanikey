@@ -1,6 +1,5 @@
 // Session cache, the lazy review batch and the SD mount.
 #include <Arduino.h>
-#include <LittleFS.h>
 #include <SD.h>
 #include <SPI.h>
 #include <WiFi.h>
@@ -56,6 +55,7 @@
 #include "platform/Ota.h"
 #include "platform/PracticeStore.h"
 #include "platform/SetupPortal.h"
+#include "platform/StateFs.h"
 #include "platform/SubjectCatalog.h"
 #include "platform/WkClient.h"
 #include "platform/WkLessons.h"
@@ -439,10 +439,11 @@ bool mountSd() {
     spi.begin(pins.sck, pins.miso, pins.mosi, pins.cs);
     const size_t heapBefore = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
     const uint32_t t0 = millis();
-    // Four handles: the glyph pack, one catalog/subject file, a directory and
-    // one spare for the catalog scan. The old limit of two held only the pack
-    // plus one file.
-    if (!SD.begin(pins.cs, spi, 20000000, "/sd", 4)) {
+    // Five handles: the font pack, the radical pack, a playing clip, and the two
+    // files of a journal rewrite (src + tmp) at the same time. The catalog scan
+    // and a state save also need one or two. Four left no room for the rewrite
+    // while both packs and a clip are open (STO-01).
+    if (!SD.begin(pins.cs, spi, 20000000, "/sd", 5)) {
         snprintf(state().storage.gSdLine, sizeof state().storage.gSdLine, "SD: no card / not FAT32");
         Serial.printf("[sd] mount failed in %u ms, heap %u -> %u\n",
                       static_cast<unsigned>(millis() - t0),
@@ -450,6 +451,9 @@ bool mountSd() {
                       static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
         return false;
     }
+    // The state stores live in /kanikey/state (STO-01). A failed mkdir leaves
+    // stateFsReady() false, and the app shows the storage-not-OK state.
+    if (!kk::stateEnsureDirs()) Serial.println("[state] cannot create /kanikey/state");
     const uint64_t mb = SD.cardSize() / (1024ull * 1024ull);
     snprintf(state().storage.gSdLine, sizeof state().storage.gSdLine, "SD: %llu MB", static_cast<unsigned long long>(mb));
     Serial.printf("[sd] mounted in %u ms, %llu MB, heap %u -> %u, largest %u\n",

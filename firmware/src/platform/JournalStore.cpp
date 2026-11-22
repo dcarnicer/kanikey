@@ -1,18 +1,18 @@
 #include "platform/JournalStore.h"
 
 #include <Arduino.h>
-#include <LittleFS.h>
+#include <FS.h>
 
 #include <algorithm>
 #include <cstring>
 
+#include "platform/StateFs.h"
 #include "wk/Crc32.h"
+#include "wk/StateRecover.h"
 
 namespace kk {
 
 namespace {
-constexpr const char* kPath = "/state/journal.bin";
-constexpr const char* kTmp = "/state/journal.tmp";
 // Records move in 16-record chunks (256 B) for reads, rewrites and migration.
 constexpr uint32_t kChunkRecords = 16;
 constexpr size_t kChunkBytes = kChunkRecords * kJournalRecordBytes;
@@ -50,14 +50,30 @@ bool writeHeader(File& file, uint32_t accountKey, uint32_t base) {
     return file.write(header, sizeof header) == sizeof header;
 }
 
-// Writes the header and records [drop, count) to kTmp, then renames kTmp over
-// the journal. LittleFS rename replaces the target in one step: a power cut
-// leaves the old file or the new one, never a half-written journal.
+// After a cut between the two renames of stateReplace the journal may exist only
+// as .tmp (or, on a repeated failure, only as .bak). Put it back as the main
+// file and drop a tmp that is stale next to a main file. See journalRecoverChoice.
+void recoverFiles() {
+    fs::FS& fs = stateFs();
+    const StateCopy copy =
+        journalRecoverChoice(fs.exists(kJournalPath), fs.exists(kJournalTmp), fs.exists(kJournalBak));
+    if (copy == StateCopy::Tmp && fs.rename(kJournalTmp, kJournalPath)) {
+        Serial.println("[journal] recovered from .tmp");
+    } else if (copy == StateCopy::Bak && fs.rename(kJournalBak, kJournalPath)) {
+        Serial.println("[journal] recovered from .bak");
+    }
+    if (fs.exists(kJournalPath) && fs.exists(kJournalTmp)) fs.remove(kJournalTmp);
+}
+
+// Writes the header and records [drop, count) to kJournalTmp, then installs it
+// over the journal with stateReplace. A power cut leaves the old file, or the
+// new one in tmp, never a half-written journal (recoverFiles).
 bool rewriteFile(uint32_t drop) {
     if (drop > gJournal.count) return false;
-    File src = LittleFS.open(kPath, "r");
+    stateEnsureDirs();
+    File src = stateFs().open(kJournalPath, "r");
     if (!src) return false;
-    File dst = LittleFS.open(kTmp, "w");
+    File dst = stateFs().open(kJournalTmp, "w");
     bool ok = dst && writeHeader(dst, gJournal.accountKey, gJournal.base + drop);
     uint8_t chunk[kChunkBytes];
     uint32_t index = drop;
@@ -70,12 +86,14 @@ bool rewriteFile(uint32_t drop) {
         index += n;
         left -= n;
     }
+    // Both files are closed before the install: FAT cannot rename an open file.
     src.close();
     if (dst) dst.close();
-    if (!ok || !LittleFS.rename(kTmp, kPath)) {
-        LittleFS.remove(kTmp);
+    if (!ok) {
+        stateFs().remove(kJournalTmp);
         return false;
     }
+    if (!stateReplace(kJournalTmp, kJournalPath, kJournalBak)) return false;
     gJournal.base += drop;
     gJournal.count -= drop;
     gJournal.needsRewrite = false;
@@ -83,14 +101,15 @@ bool rewriteFile(uint32_t drop) {
 }
 
 bool createJournal(uint32_t accountKey) {
-    LittleFS.mkdir("/state");
-    File file = LittleFS.open(kTmp, "w");
+    stateEnsureDirs();
+    File file = stateFs().open(kJournalTmp, "w");
     const bool ok = file && writeHeader(file, accountKey, 0);
     if (file) file.close();
-    if (!ok || !LittleFS.rename(kTmp, kPath)) {
-        LittleFS.remove(kTmp);
+    if (!ok) {
+        stateFs().remove(kJournalTmp);
         return false;
     }
+    if (!stateReplace(kJournalTmp, kJournalPath, kJournalBak)) return false;
     gJournal = JournalState{};
     gJournal.open = true;
     gJournal.accountKey = accountKey;
@@ -106,8 +125,8 @@ bool migrateV1(const JournalHeader& h, uint32_t accountKey) {
     const uint32_t count = h.field20;
     if (next >= kJournalMaxRecords || count > kJournalMaxRecords) return false;
     Serial.printf("[journal] migrating v1 file: %u records\n", static_cast<unsigned>(count));
-    File src = LittleFS.open(kPath, "r");
-    File dst = LittleFS.open(kTmp, "w");
+    File src = stateFs().open(kJournalPath, "r");
+    File dst = stateFs().open(kJournalTmp, "w");
     bool ok = src && dst && writeHeader(dst, accountKey, 0);
     uint8_t block[kJournalBlockBytes];
     uint8_t chunk[kChunkBytes];
@@ -143,8 +162,12 @@ bool migrateV1(const JournalHeader& h, uint32_t accountKey) {
     if (ok && fill > 0) ok = dst.write(chunk, fill) == fill;
     if (src) src.close();
     if (dst) dst.close();
-    if (!ok || !LittleFS.rename(kTmp, kPath)) {
-        LittleFS.remove(kTmp);
+    if (!ok) {
+        stateFs().remove(kJournalTmp);
+        Serial.println("[journal] v1 migration failed");
+        return false;
+    }
+    if (!stateReplace(kJournalTmp, kJournalPath, kJournalBak)) {
         Serial.println("[journal] v1 migration failed");
         return false;
     }
@@ -162,9 +185,8 @@ bool journalOpen(uint32_t accountKey, bool create) {
     if (accountKey == 0) return false;
     if (gJournal.open && gJournal.accountKey == accountKey) return true;
     gJournal = JournalState{};
-    // A tmp file left by an interrupted rewrite or migration is never the journal.
-    if (LittleFS.exists(kTmp)) LittleFS.remove(kTmp);
-    File file = LittleFS.open(kPath, "r");
+    recoverFiles();
+    File file = stateFs().open(kJournalPath, "r");
     if (file) {
         uint8_t raw[kJournalHeaderBytes];
         JournalHeader header;
@@ -209,11 +231,13 @@ uint32_t journalAppend(const JournalRecord& record) {
     }
     uint8_t encoded[kJournalRecordBytes];
     journalEncodeRecord(record, encoded);
-    // The write starts exactly at the end of the file, so LittleFS only extends
-    // the last block: no tail copy.
-    File file = LittleFS.open(kPath, "r+");
-    const bool ok = file && file.seek(recordOffset(gJournal.count)) &&
-                    file.write(encoded, sizeof encoded) == sizeof encoded;
+    // "a" writes at the end of the file, which is where record `count` belongs.
+    // The size check refuses to append after anything unexpected (a torn tail
+    // that was not detected): needsRewrite then repairs the file first.
+    File file = stateFs().open(kJournalPath, "a");
+    const bool sizeOk =
+        file && file.size() == static_cast<size_t>(recordOffset(gJournal.count));
+    const bool ok = sizeOk && file.write(encoded, sizeof encoded) == sizeof encoded;
     if (file) file.close();
     if (!ok) {
         gJournal.needsRewrite = true;
@@ -231,7 +255,9 @@ bool journalPatchSrsAfter(uint32_t handle, uint8_t stage) {
     // Handles of records a compaction dropped no longer exist.
     if (ordinal < gJournal.base || ordinal - gJournal.base >= gJournal.count) return false;
     const uint32_t index = ordinal - gJournal.base;
-    File file = LittleFS.open(kPath, "r+");
+    // "r+" opens an existing file for in-place update (fopen semantics on the
+    // VFS); a seek between the read and the write keeps the stdio stream valid.
+    File file = stateFs().open(kJournalPath, "r+");
     if (!file) return false;
     uint8_t encoded[kJournalRecordBytes];
     JournalRecord record;
@@ -250,7 +276,7 @@ bool journalPatchSrsAfter(uint32_t handle, uint8_t stage) {
 
 bool journalReadAt(uint32_t index, JournalRecord* out) {
     if (!gJournal.open || index >= gJournal.count || !out) return false;
-    File file = LittleFS.open(kPath, "r");
+    File file = stateFs().open(kJournalPath, "r");
     if (!file) return false;
     uint8_t encoded[kJournalRecordBytes];
     const bool ok = file.seek(recordOffset(index)) && readExact(file, encoded, sizeof encoded) &&
@@ -261,7 +287,7 @@ bool journalReadAt(uint32_t index, JournalRecord* out) {
 
 bool journalForEach(JournalVisitor visitor, void* user) {
     if (!gJournal.open || !visitor || gJournal.count == 0) return true;
-    File file = LittleFS.open(kPath, "r");
+    File file = stateFs().open(kJournalPath, "r");
     if (!file) return false;
     uint8_t chunk[kChunkBytes];
     bool ok = true;
@@ -285,8 +311,10 @@ bool journalForEach(JournalVisitor visitor, void* user) {
 }
 
 void journalClear() {
-    LittleFS.remove(kPath);
-    LittleFS.remove(kTmp);
+    fs::FS& fs = stateFs();
+    if (fs.exists(kJournalPath)) fs.remove(kJournalPath);
+    if (fs.exists(kJournalTmp)) fs.remove(kJournalTmp);
+    if (fs.exists(kJournalBak)) fs.remove(kJournalBak);
     gJournal = JournalState{};
     Serial.println("[journal] cleared");
 }

@@ -1,14 +1,16 @@
 #include "platform/CriticalStore.h"
 
-#include <LittleFS.h>
+#include <Arduino.h>
+#include <FS.h>
 
 #include <ctime>
+
+#include "platform/StateFs.h"
 
 namespace kk {
 
 namespace {
-constexpr const char* kPath = "/state/critical.bin";
-constexpr const char* kTmp = "/state/critical.tmp";
+constexpr size_t kMinBytes = 20;
 constexpr size_t kMaxBytes = 20 + 2000 * 8;
 
 uint32_t nowSeconds() {
@@ -19,51 +21,42 @@ uint32_t nowSeconds() {
 
 bool criticalLoad(uint32_t accountKey, std::vector<CriticalItem>* out) {
     if (!out || accountKey == 0) return false;
-    File file = LittleFS.open(kPath, "r");
-    if (!file) return false;
-    const size_t size = static_cast<size_t>(file.size());
-    if (size < 20 || size > kMaxBytes) {
-        file.close();
-        return false;
+    // Recovery order: a complete .tmp (a save cut before its install), then the
+    // main file, then .bak.
+    const char* const paths[] = {kCriticalTmp, kCriticalPath, kCriticalBak};
+    std::vector<uint8_t> bytes;
+    for (const char* path : paths) {
+        if (!stateReadFile(path, kMinBytes, kMaxBytes, &bytes)) continue;
+        if (!decodeCriticalList(bytes.data(), bytes.size(), accountKey, out)) continue;
+        if (path != kCriticalPath) Serial.printf("[critical] recovered from %s\n", path);
+        Serial.printf("[critical] loaded %u items\n", static_cast<unsigned>(out->size()));
+        return true;
     }
-    std::vector<uint8_t> bytes(size);
-    size_t got = 0;
-    while (got < size) {
-        const int n = file.read(bytes.data() + got, size - got);
-        if (n <= 0) break;
-        got += static_cast<size_t>(n);
-    }
-    file.close();
-    if (got != size) return false;
-    if (!decodeCriticalList(bytes.data(), bytes.size(), accountKey, out)) return false;
-    Serial.printf("[critical] loaded %u items\n", static_cast<unsigned>(out->size()));
-    return true;
+    return false;
 }
 
 bool criticalSave(uint32_t accountKey, const std::vector<CriticalItem>& items) {
     std::vector<uint8_t> bytes;
     if (!encodeCriticalList(items, accountKey, nowSeconds(), &bytes)) return false;
-    LittleFS.mkdir("/state");
-    File file = LittleFS.open(kTmp, "w");
+    stateEnsureDirs();
+    File file = stateFs().open(kCriticalTmp, "w");
     if (!file) return false;
     const bool ok = file.write(bytes.data(), bytes.size()) == bytes.size();
     file.close();
     if (!ok) {
-        LittleFS.remove(kTmp);
+        stateFs().remove(kCriticalTmp);
         return false;
     }
-    if (LittleFS.exists(kPath)) LittleFS.remove(kPath);
-    if (!LittleFS.rename(kTmp, kPath)) {
-        LittleFS.remove(kTmp);
-        return false;
-    }
+    if (!stateReplace(kCriticalTmp, kCriticalPath, kCriticalBak)) return false;
     Serial.printf("[critical] saved %u items\n", static_cast<unsigned>(items.size()));
     return true;
 }
 
 void criticalClear() {
-    if (LittleFS.exists(kPath)) LittleFS.remove(kPath);
-    if (LittleFS.exists(kTmp)) LittleFS.remove(kTmp);
+    fs::FS& fs = stateFs();
+    if (fs.exists(kCriticalPath)) fs.remove(kCriticalPath);
+    if (fs.exists(kCriticalTmp)) fs.remove(kCriticalTmp);
+    if (fs.exists(kCriticalBak)) fs.remove(kCriticalBak);
 }
 
 }  // namespace kk

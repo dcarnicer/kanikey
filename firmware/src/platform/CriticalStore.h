@@ -1,5 +1,6 @@
 #pragma once
-// Persistent account-scoped critical-item list on LittleFS.
+// Persistent account-scoped critical-item list on the SD card:
+// /kanikey/state/critical.bin, with .tmp and .bak copies (platform/StateFs.h).
 #include <cstdint>
 #include <vector>
 

@@ -1,6 +1,5 @@
 // The read-only stats screen: forecast, SRS, level and history.
 #include <Arduino.h>
-#include <LittleFS.h>
 #include <SD.h>
 #include <SPI.h>
 #include <WiFi.h>

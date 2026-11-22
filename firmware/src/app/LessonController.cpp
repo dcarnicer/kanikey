@@ -1,6 +1,5 @@
 // Lesson list, card browser, batch quiz and the one confirmed PUT /start run.
 #include <Arduino.h>
-#include <LittleFS.h>
 #include <SD.h>
 #include <SPI.h>
 #include <WiFi.h>

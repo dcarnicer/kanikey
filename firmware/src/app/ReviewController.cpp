@@ -1,6 +1,5 @@
 // Review queue, feedback, detail card, summary and stage updates.
 #include <Arduino.h>
-#include <LittleFS.h>
 #include <SD.h>
 #include <SPI.h>
 #include <WiFi.h>

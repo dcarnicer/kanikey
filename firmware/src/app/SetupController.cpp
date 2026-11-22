@@ -1,6 +1,5 @@
 // First-boot setup portal and the boot retry path.
 #include <Arduino.h>
-#include <LittleFS.h>
 #include <SD.h>
 #include <SPI.h>
 #include <WiFi.h>

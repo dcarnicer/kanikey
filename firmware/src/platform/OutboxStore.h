@@ -1,5 +1,6 @@
 #pragma once
-// Persistent outbox on LittleFS: /state/outbox.bin, with a .bak copy.
+// Persistent outbox on the SD card: /kanikey/state/outbox.bin, with .tmp and
+// .bak copies (see platform/StateFs.h).
 #include <vector>
 
 #include "wk/Outbox.h"
