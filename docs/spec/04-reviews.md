@@ -1,6 +1,6 @@
 # Review session
 
-These twelve tasks turn the review session into a configurable, WaniKani-faithful loop and are the review half of wave 2. They assume the review fixes (FIX-03/04/05/09/10) and the `App.cpp` split plus settings registry and stores (ARCH-01/02) have landed, so only the task-specific dependencies are repeated below. Every option is registered in 03-settings.md with a WaniKani-faithful default, or today's KaniKey behaviour where WaniKani has no equivalent. Line references are against the 2026-11-01 tree; ARCH-01 moves the `App.cpp` blocks named here into controllers, and the function names stay the same. REV-08 is the only task that adds a network request; its cost is part of the design.
+These fourteen tasks turn the review session into a configurable, WaniKani-faithful loop and are the review half of wave 2. They assume the review fixes (FIX-03/04/05/09/10) and the `App.cpp` split plus settings registry and stores (ARCH-01/02) have landed, so only the task-specific dependencies are repeated below. Every option is registered in 03-settings.md with a WaniKani-faithful default, or today's KaniKey behaviour where WaniKani has no equivalent. Line references are against the 2026-11-01 tree; ARCH-01 moves the `App.cpp` blocks named here into controllers, and the function names stay the same. REV-08 is the only task that adds a network request; its cost is part of the design.
 
 | ID | Title | Priority | Size | Depends on | Wave | Status |
 |---|---|---|---|---|---|---|
@@ -16,6 +16,8 @@ These twelve tasks turn the review session into a configurable, WaniKani-faithfu
 | REV-10 | Input editing | P2 | M | ARCH-01 | 2 | review (2026-11-19: merged; hardware pending) |
 | REV-11 | Richer session summary | P2 | M | ARCH-01, SPEED-01 | 2 | review (2026-11-19: merged; hardware pending) |
 | REV-12 | Minimal header | P3 | S | ARCH-01, ARCH-02 | 2 | review (2026-11-19: merged; hardware pending) |
+| REV-13 | Mark a correct answer wrong | P3 | M | REV-04, ARCH-01, ARCH-02 | 2 | todo (2026-11-22) |
+| REV-14 | Hide Wrap up | P3 | S | REV-05, ARCH-02 | 2 | todo (2026-11-22) |
 
 **Implementation (2026-11-19).** REV-01/03 are merged: feedback lists every
 accepted meaning/reading (kanji readings grouped by type) with synonyms faint
@@ -499,3 +501,64 @@ catalog, R3 grouping, fallback and cached checks remain on hardware.
 - [ ] The counter and progress bar stay correct in both modes.
 - [ ] The setting persists in NVS and applies without a reboot.
 - [ ] Hardware screenshots are attached to the review.
+
+### REV-13 — Mark a correct answer wrong
+
+- **Priority:** P3
+- **Size:** M
+- **Depends on:** REV-04 (feedback keys and the undo helpers), ARCH-01, ARCH-02
+- **Touches:** `firmware/src/app/ReviewController.cpp` (`checkCurrent()` `:617`, `applyCompletion()` `:240`, feedback key branch `:1011-1057`, `advanceFeedback()`); `firmware/src/wk/ReviewQueue.{h,cpp}` (new `markLastCorrectWrong()`, next to `undoLastIncorrect()`); `firmware/src/app/OutboxController.cpp` (`deferCacheSnapshot()`, `flushPendingReviewWrites()`, removal of one queued record); `firmware/src/app/ReviewScreens.cpp` (feedback hint `:296-313`); `firmware/src/wk/HelpTable.h` (`kReviewFeedbackHelp`); `firmware/test/test_wk/test_review_mark.cpp`
+- **Settings:** R13 "Mark correct as wrong": Off (default; WaniKani has no such action, D3) / On; key `rv.markwr`
+
+**Problem / goal.** A correct answer cannot be taken back. Typo leniency (REV-02, WaniKani's close-answer acceptance) can accept a different word, and a lucky guess counts as right. REV-04 covers the reverse (wrong, then accept or ask again). On CORRECT feedback today the keys are Enter, Tab, Esc, Up/Down and R, and any printable key advances (REV-06). A correction must reach the queue, the outbox and the cache before the user moves on.
+
+**Behaviour.** With R13 On, on CORRECT feedback `Backspace` marks the answer wrong. The part becomes Incorrect and is requeued as WaniKani does for a wrong answer: it returns after `kRequeueGap` with its flags for that part cleared, and the mistake counter goes up by one, so the next submission sends the higher `incorrect_*_answers`. If the answer completed the item, that completion is undone: the review record leaves the outbox, the cache entry is pending again and `gDueReviews` is restored. The feedback is redrawn as NOT QUITE with the wrong-answer line and stays on screen; with R7 On the C/A keys then apply. Hint bar on CORRECT feedback: `Enter: next  Bksp: wrong` (the audio hint keeps its place through `fitHint`). With R13 Off there is no key and no hint. On Warning and on Incorrect feedback `Backspace` does nothing. A `Backspace` press cancels the REV-06 timer for that frame, as Up/Down do. Only the first press of a held key acts; KeyRepeat repeats do nothing.
+
+**Design.**
+- Why undo and not defer: `checkCurrent()` queues the completion in memory, and `flushPendingReviewWrites()` writes it right after the frame (`OutboxController.cpp:484-497`). Deferring the write would lose a review on a power cut during the feedback frame, so the write stays and the undo reverses it.
+- `ReviewQueue::markLastCorrectWrong()`: if the last answer completed the item, take it back from `completed()`, put it at the front of `queue_` with the answered part pending again and the mistake counter raised. If the item is still open (the part was the first of two), clear that part's done flag, raise the counter and requeue the part with `requeueFront()`. Return false when there is no recorded correct answer. Keep it beside `undoLastIncorrect()` so REV-04 and REV-13 share the requeue rules.
+- Undo of the completion: `outboxRemove()` (`wk/Outbox.h:44`) on the seq stored for `gCompletedItem`; the cache entry back to pending (the inverse of `markCacheCompleted()`, one new helper); `++gDueReviews` only when `applyCompletion()` decremented it; then `deferCacheSnapshot()`. Both writes happen before any send, because the sync path already calls `flushPendingReviewWrites()` first (`OutboxController.cpp:584`).
+- The key branch: `Backspace` with R13 On and status Correct calls `markLastCorrectWrong()`, then `recordWrongAnswer()` for the part (REV-11), then sets the status to Incorrect and `feedbackCompleted = false`. It does not call `advanceFeedback()`.
+- The journal (ARCH-03, if present) gets a `wrongAnswerOverride = 'W'` note on the record, or the record is removed when the completion is undone.
+- Serial dev console: one `[review] mark wrong` line per use, so the hardware check can be scripted.
+- Setting help (CFG-02, at most 38 characters): `Backspace marks the answer wrong`.
+
+**Tests.** Native, in `test_review_mark.cpp`: `mark_wrong_reopens_completed_item` (the completed item comes back at the front with the part pending), `mark_wrong_open_item_requeues_part` (first of two parts), `mark_wrong_counts_mistake` (the incorrect counter goes up by one), `mark_wrong_noop_without_correct` (no recorded answer, or Incorrect status), `mark_wrong_twice_is_noop`, `mark_wrong_off_has_no_key`. Hardware with `tools/device.py`: accept a typo, press `Backspace`, and confirm the item comes back and no outbox record is left for it (outbox count before and after the undo); then finish the review and check the sent `incorrect_*_answers`.
+
+**Docs.** `docs/ux.md` §5.5 (keys and hint bar) and §3.1 key table; `docs/decisions.md` new dated entry (R13, default Off, D3); `wk/HelpTable.h` row `Backspace` / `Mark wrong (if on)`; `ROADMAP.md` Round 2 table.
+
+**Acceptance.**
+- [ ] With R13 On, `Backspace` on CORRECT feedback makes the part Incorrect and requeues it like a wrong answer.
+- [ ] A completed item is undone: no outbox record, cache pending, `gDueReviews` restored.
+- [ ] The mistake counter goes up by one; nothing is sent before the next Enter.
+- [ ] Inert on Warning, on Incorrect feedback and with R13 Off; the hint bar and the help table agree.
+- [ ] Native tests pass.
+
+### REV-14 — Hide Wrap up
+
+- **Priority:** P3
+- **Size:** S
+- **Depends on:** REV-05, ARCH-02
+- **Touches:** new pure `firmware/src/wk/PauseRows.{h,cpp}` (row order for the pause menu); `firmware/src/app/SettingsController.cpp` (`pauseKey()` `:567-595`, which uses `% 4` and fixed row indices); `firmware/src/app/ModalScreens.{h,cpp}` (`drawPause()`, `kRows` `:30`, `PauseView`); `firmware/test/test_wk/test_wk.cpp`
+- **Settings:** R14 "Wrap up in pause": Shown (default) / Hidden; key `rv.nowrap` (stored 0 = Shown, 1 = Hidden)
+
+**Problem / goal.** Wrap up (REV-05) is a fourth row in the pause menu. A user who never wraps up sees it on every pause and can press it by accident. Kakehashi offers the same as a review setting. Here it is a registry entry, default shown, so nothing changes for existing users.
+
+**Behaviour.** Shown (default): `Continue / Wrap up / End session / Settings`, as REV-05. Hidden: `Continue / End session / Settings`. Up and Down wrap around the rows that are drawn. Enter on each row does what it does today. The setting is read each time the pause menu opens, so a change applies from the next pause. A session already wrapped up keeps its pruned queue and its `WRAP UP N` header until it ends.
+
+**Design.**
+- `kk::pauseRows(bool wrapUpShown, PauseRow* out)` in `wk/PauseRows.cpp` returns the ordered row ids (`Continue`, `WrapUp`, `EndSession`, `Settings`), without `WrapUp` when hidden, and the count. `pauseKey()` and `drawPause()` both use it, so the drawn rows and the key handling cannot drift.
+- `pauseKey()` branches on the row id, not on `gPauseIndex == 1/2/3`; the `% 4` becomes `% count`. `gPauseIndex` is clamped when the row list changes, so a stale index cannot point past the end.
+- `PauseView` gains the row list (or `wrapUpShown`), filled by the controller from `kk::settingsGetInt("rv.nowrap")`.
+- No new state beyond the existing `gPauseIndex` and `gWrapUp`.
+
+**Tests.** Native: `test_pause_rows_default_has_wrap_up` (Shown gives four rows in REV-05 order), `test_pause_rows_hidden_drops_wrap_up` (three rows, Settings last), `test_pause_rows_count_wraps` (Up from the first row and Down from the last wrap over the count), `test_settings_nowrap_default_shown` (R14 default 0, label Shown). Hardware with `tools/shot.py`: Pause with Shown shows four rows; with Hidden it shows three, Down from Continue reaches End session, and Enter on Settings opens Settings.
+
+**Docs.** `docs/ux.md` §5.4 (pause rows); `ROADMAP.md` Round 2 table.
+
+**Acceptance.**
+- [ ] With Hidden the pause menu has three rows and Wrap up cannot be reached by key.
+- [ ] With Shown (default) the menu is unchanged from REV-05.
+- [ ] Up/Down wrap over the drawn rows; Enter acts on the row id, not the index.
+- [ ] R14 is in the Reviews section of the CFG-02 table with key `rv.nowrap`.
+- [ ] Native tests pass.

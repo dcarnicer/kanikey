@@ -211,6 +211,7 @@ transient maximum during a flow, not steady state.
 |---|---|---|---|---|
 | MEM-01 | **Arduino 3 migration, phase 1.** pioarduino `55.03.311` (Arduino 3.3.11, IDF 5.5.5, as the owner's paperdiy-reader), prebuilt libs, M5Unified `96576a1` (0.3.0) and M5GFX 0.3.0 pinned, code fixed for IDF 5/mbedTLS 3. The firmware builds with the framework's gnu++2b (gnu++17 linked part of Matter: +560 KB flash, +20 KB RAM). **Done 2026-11-20, owner-verified** (orientation, keyboard, sync, reviews, R audio). Costs ~20 KB of heap against 2.0.17 (§2.2). | baseline only (−20 KB vs 2.0.17) | OTA from 0.2.x breaks (accepted) | — |
 | MEM-02 | **Done 2026-11-20; device-measured (§2.4).** `custom_sdkconfig` for memory (§2.3; the PlatformIO Core 6.1.19 pin, not a CMake pin, is what macOS needed). Candidates, each A/B measured: `CONFIG_MBEDTLS_ASYMMETRIC_CONTENT_LEN=y` + `SSL_OUT_CONTENT_LEN=4096` (−12.3 KB per connection; IN stays 16384); `CONFIG_WL_SECTOR_SIZE=512` (−~17.9 KB SD mount); `CONFIG_ESP_WIFI_IRAM_OPT=n`, `CONFIG_ESP_WIFI_RX_IRAM_OPT=n` (paperdiy-reader measured ~25–30 KB on the C3; on the S3 the freed IRAM also returns to DRAM, to measure); `CONFIG_ESP_WIFI_CSI_ENABLED=n`, `CONFIG_ESP_WIFI_FTM_ENABLE=n` (−~2.8 KB static); dynamic RX 32→16 and `MGMT_SBUF_NUM` 32→16 (peak); `CONFIG_ESP_TIMER_TASK_STACK_SIZE=4096`, `CONFIG_FREERTOS_TIMER_TASK_STACK_DEPTH=2560` (−~5.5 KB); `CONFIG_ARDUINO_SELECTIVE_COMPILATION` for unused wrappers. Keep BT (BT-01 plans a BLE keyboard), keep core dumps unless space is short, keep IPv4 only if IPv6 is off without side effects (−~1.3 KB, measure). Optional: `CONFIG_MBEDTLS_DYNAMIC_BUFFER=y` (known link trouble on pioarduino; try last). | **Static −12.4 KB flash, heap start −1.7 KB (B); on the device +27 KB free and a 61 KB largest block on Home, +12 KB in a review, SD mount −17.9 KB, TLS −12.8 KB per connection (M, §2.4).** | med: build time and CI, Wi-Fi throughput (OTA download time), one-time setup | MEM-01 |
+| MEM-03 | **Arduino 3.3.13 bump: pioarduino 55.03.311 to 55.03.313.** Bump every `platform =` line in `firmware/platformio.ini` (the two pioarduino lines, `:125` and `:190`) and the copy in `firmware/scripts/patch_pioarduino_cache.py`. Its header says to keep it in step with paperdiy-reader, which also pins 55.03.311: bump that repo in the same change (outside this repo). Upstream: 55.03.312 (Arduino 3.3.12, 2026-09-18) includes the WebServer hardening (arduino-esp32 #12794; the setup portal uses WebServer) and the HTTPUpdateServer CMake fix (#12786); 55.03.312-1 the SCons 4.11.1 verbose-compile fix; 55.03.313 (Arduino 3.3.13, 2026-11-17) the USB FAT register fix for IDF 6+, new boards and the `pioarduino-build.py` fix for SCons 4.11.1 (#12922). On 2026-11-17 pioarduino also landed 3c4b8fe "Remove Arduino framework patching logic", which may change what `patch_pioarduino_cache.py` patches. Steps: bump the pins; run `python3 firmware/scripts/patch_pioarduino_cache.py --self-test` and check that the patch still matches the new builder; rebuild the custom core (`[mem_tuned]`, §2.3); native tests; all Cardputer and PaperDIY builds; re-measure the §5 points against §2.4; check `.github/workflows/*.yml` and `firmware/scripts/pin_penv_core.py` (PlatformIO Core 6.1.19; optionally test whether 6.2 now links). Out of scope: 61.04.00 (2026-11-19, Arduino 4.0.0 on IDF 6.1.1), a separate later evaluation. Arduino 4.0 refactors BT Classic and BLE (arduino-esp32 #12564), which matters for BT-01. Risk low–med. Depends on MEM-02. | none expected; §2.4 numbers must not regress | low–med | MEM-02 |
 
 ### Track B — quick code wins (any platform)
 
@@ -312,12 +313,14 @@ or over 2 KB. `h` after a lesson fetch and an OTA check is the proof for 16 KB.
    on Arduino 3 as the new baseline (`hh` at the same points).
 2. MEM-33, then MEM-02 one group at a time (TLS, SD sector, Wi-Fi IRAM/buffers,
    task stacks), measuring each against the baseline.
-3. Track B in one or two batches (each item is small and independent).
-4. MEM-20 and MEM-21, then MEM-30/31/32.
-5. MEM-22/23/24 only if the review with Wi-Fi up still has less than ~70 KB
+3. MEM-03 (pioarduino 55.03.313) once MEM-02 is device-measured, before Track B,
+   so that Track B is measured on the final core. Repeat §5 points 1–7.
+4. Track B in one or two batches (each item is small and independent).
+5. MEM-20 and MEM-21, then MEM-30/31/32.
+6. MEM-22/23/24 only if the review with Wi-Fi up still has less than ~70 KB
    free with a 40 KB block after the above.
 
-Target after steps 1–4: a review with Wi-Fi up keeps at least one 40 KB block
+Target after steps 1–5: a review with Wi-Fi up keeps at least one 40 KB block
 and ~70 KB free, so TLS (≤ 21 KB with MEM-02) and a clip (27 KB with MEM-16)
 can both run without borrowing the canvas.
 
