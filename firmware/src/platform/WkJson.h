@@ -10,6 +10,8 @@
 #include "platform/WkClient.h"
 #include "wk/Assignment.h"
 #include "wk/Json.h"
+#include "wk/ReviewStatistics.h"
+#include "wk/StudyMaterial.h"
 #include "wk/SubjectParser.h"
 
 namespace kk {
@@ -64,5 +66,30 @@ struct WkSubjectsResult {
 WkSubjectsResult wkGetSubjectsRetry(const String& path, const String& token, size_t maxBodyBytes,
                                     bool details = true, uint32_t timeoutMs = 12000,
                                     uint8_t attempts = 2, size_t reserveHint = 0);
+
+struct WkStudyMaterialsResult {
+    WkResponse http;
+    bool parsed = false;
+    std::vector<StudyMaterial> materials;
+};
+WkStudyMaterialsResult wkGetStudyMaterialsRetry(const String& path, const String& token,
+                                                size_t maxBodyBytes, uint32_t timeoutMs = 12000,
+                                                uint8_t attempts = 2);
+
+struct WkReviewStatisticsResult {
+    WkResponse http;
+    // A 200 whose body parsed. Without acceptPartial that means a complete
+    // body; with it, a truncated body that still has complete records counts.
+    bool parsed = false;
+    std::vector<ReviewStatistic> statistics;
+    ReviewStatisticsPage page;
+};
+// `acceptPartial` (MEM-21): a truncated 200 with at least one complete record is
+// parsed and not retried, because the same request would truncate again. The
+// caller continues after page.lastId. Other truncated bodies are retried once.
+WkReviewStatisticsResult wkGetReviewStatisticsRetry(const String& path, const String& token,
+                                                    size_t maxBodyBytes, bool acceptPartial,
+                                                    uint32_t timeoutMs = 12000,
+                                                    uint8_t attempts = 2);
 
 }  // namespace kk

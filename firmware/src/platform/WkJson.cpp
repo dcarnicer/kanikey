@@ -15,18 +15,22 @@ void logAttempt(const char* result, const String& path, const WkResponse& http, 
 // `reset` releases the previous parse result before the next request. The JSON
 // parser deep-copies everything it keeps; clearing here frees that memory for
 // the retry and keeps the shared body buffer safe to overwrite. The streaming
-// callback is responsible for resetting its own output.
+// callback is responsible for resetting its own output. `acceptPartial` stops
+// the retry of a 200 that was truncated but parsed (see wkGetReviewStatisticsRetry).
 template <typename Reset, typename Parse>
 bool getParsed(const String& path, const String& token, size_t maxBodyBytes,
                uint32_t timeoutMs, uint8_t attempts, WkResponse* http, Reset reset,
-               Parse parse) {
+               Parse parse, bool acceptPartial = false) {
     if (attempts == 0) attempts = 1;
     bool parsed = false;
     for (uint8_t i = 0; i < attempts; ++i) {
         reset();
         *http = wkGet(path, token, maxBodyBytes, timeoutMs);
         parsed = http->httpCode == 200 && parse(http->body);
-        if (!httpRetryable(http->httpCode, http->truncated, parsed, http->capOverflow)) {
+        const bool partialKept = acceptPartial && parsed && http->httpCode == 200;
+        const bool retry =
+            httpRetryable(http->httpCode, http->truncated, parsed, http->capOverflow);
+        if (partialKept || !retry) {
             // A cap overflow lands here on the first attempt: the caller's page
             // fallback is the recovery, not a second identical request.
             if (http->capOverflow && http->httpCode == 200)
@@ -94,6 +98,40 @@ WkSubjectsResult wkGetSubjectsRetry(const String& path, const String& token, siz
             return parseSubjectsStream(body, &result.subjects, details, reserveHint);
         });
     if (!result.parsed) result.subjects.clear();
+    return result;
+}
+
+WkStudyMaterialsResult wkGetStudyMaterialsRetry(const String& path, const String& token,
+                                                size_t maxBodyBytes, uint32_t timeoutMs,
+                                                uint8_t attempts) {
+    WkStudyMaterialsResult result;
+    result.parsed = getParsed(
+        path, token, maxBodyBytes, timeoutMs, attempts, &result.http,
+        [&result]() { result.materials.clear(); },
+        [&result](std::string_view body) {
+            return parseStudyMaterialsStream(body, &result.materials);
+        });
+    if (!result.parsed) result.materials.clear();
+    return result;
+}
+
+WkReviewStatisticsResult wkGetReviewStatisticsRetry(const String& path, const String& token,
+                                                    size_t maxBodyBytes, bool acceptPartial,
+                                                    uint32_t timeoutMs, uint8_t attempts) {
+    WkReviewStatisticsResult result;
+    result.parsed = getParsed(
+        path, token, maxBodyBytes, timeoutMs, attempts, &result.http,
+        [&result]() {
+            result.statistics.clear();
+            result.page = ReviewStatisticsPage{};
+        },
+        [&result, acceptPartial](std::string_view body) {
+            const bool complete =
+                parseReviewStatisticsStream(body, &result.statistics, &result.page);
+            return complete || (acceptPartial && result.page.records > 0);
+        },
+        acceptPartial);
+    if (!result.parsed) result.statistics.clear();
     return result;
 }
 

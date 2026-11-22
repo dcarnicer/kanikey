@@ -29,7 +29,8 @@ std::vector<ReviewStatistic> fetchReviewStatistics(const String& token,
     for (size_t begin = 0; begin < subjectIds.size(); begin += batch) {
         const size_t end = std::min(subjectIds.size(), begin + batch);
         const String path = "/v2/review_statistics?subject_ids=" + idList(subjectIds, begin, end);
-        WkJsonResult r = wkGetJsonRetry(path, token, 32768, 12000);
+        WkReviewStatisticsResult r =
+            wkGetReviewStatisticsRetry(path, token, 32768, /*acceptPartial=*/false, 12000);
         if (r.http.httpCode != 200) {
             Serial.printf("[stats] HTTP %d for %u ids\n", r.http.httpCode,
                           static_cast<unsigned>(end - begin));
@@ -48,19 +49,23 @@ std::vector<ReviewStatistic> fetchReviewStatistics(const String& token,
                           static_cast<unsigned>(r.http.body.size()), r.http.truncated ? 1 : 0);
             continue;
         }
-        std::vector<ReviewStatistic> part = parseReviewStatistics(r.json);
-        r.json = JsonValue{};
-        Serial.printf("[stats] %u statistics for %u ids\n", static_cast<unsigned>(part.size()),
+        Serial.printf("[stats] %u statistics for %u ids\n",
+                      static_cast<unsigned>(r.statistics.size()),
                       static_cast<unsigned>(end - begin));
-        for (ReviewStatistic& stat : part) out.push_back(std::move(stat));
+        for (ReviewStatistic& stat : r.statistics) out.push_back(std::move(stat));
     }
     return out;
 }
 
 CriticalStatistics fetchCriticalStatistics(const String& token, uint8_t maxPercent) {
+    // Ten requests at most. A full page is 500 records, but a body is capped at
+    // 32 KB, so a page usually arrives truncated; its complete records are kept
+    // and the next request starts after the last one (MEM-21).
+    constexpr int kMaxPages = 10;
     CriticalStatistics result;
     uint32_t cursor = 0;
-    for (int page = 0; page < 10; ++page) {
+    bool more = false;
+    for (int page = 1; page <= kMaxPages; ++page) {
         String path = "/v2/review_statistics?percentages_less_than=";
         path += String(static_cast<unsigned>(maxPercent));
         path += "&hidden=false";
@@ -68,7 +73,8 @@ CriticalStatistics fetchCriticalStatistics(const String& token, uint8_t maxPerce
             path += "&page_after_id=";
             path += String(static_cast<unsigned long>(cursor));
         }
-        WkJsonResult r = wkGetJsonRetry(path, token, 32768, 12000);
+        WkReviewStatisticsResult r =
+            wkGetReviewStatisticsRetry(path, token, 32768, /*acceptPartial=*/true, 12000);
         if (r.http.httpCode != 200) {
             result.httpCode = r.http.httpCode;
             result.error = "review_statistics HTTP " + String(r.http.httpCode);
@@ -78,16 +84,18 @@ CriticalStatistics fetchCriticalStatistics(const String& token, uint8_t maxPerce
             result.error = "review_statistics JSON";
             return result;
         }
-        std::vector<ReviewStatistic> part = parseReviewStatistics(r.json);
-        r.json = JsonValue{};
-        if (part.empty()) break;
-        cursor = part.back().id;
-        for (ReviewStatistic& stat : part) result.statistics.push_back(std::move(stat));
-        Serial.printf("[critical] page %d: %u statistics, cursor %lu\n", page + 1,
-                      static_cast<unsigned>(part.size()),
-                      static_cast<unsigned long>(cursor));
-        if (part.size() < 500 || cursor == 0) break;
+        const size_t kept = r.statistics.size();
+        Serial.printf("[critical] page %d: %u statistics (%s), cursor %lu\n", page,
+                      static_cast<unsigned>(kept), r.page.complete ? "complete" : "truncated",
+                      static_cast<unsigned long>(r.page.lastId));
+        more = reviewStatisticsContinues(r.page);
+        for (ReviewStatistic& stat : r.statistics) result.statistics.push_back(std::move(stat));
+        if (!more) break;
+        cursor = r.page.lastId;
     }
+    if (more)
+        Serial.printf("[critical] stopped at the %d-request cap with %u statistics\n", kMaxPages,
+                      static_cast<unsigned>(result.statistics.size()));
     result.ok = true;
     return result;
 }
