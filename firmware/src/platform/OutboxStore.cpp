@@ -118,14 +118,22 @@ bool outboxSave(const std::vector<OutboxItem>& items) {
     // before stateReplace, so every cut point keeps either the old outbox or the
     // new one readable (outboxLoad reads .tmp first).
     File f = stateFs().open(kOutboxTmp, "w");
-    if (!f) return false;
+    if (!f) {
+        stateNoteWriteFailure();
+        return false;
+    }
     const bool ok = writeAll(f, bytes.data(), bytes.size());
     f.close();
     if (!ok) {
         stateFs().remove(kOutboxTmp);
+        stateNoteWriteFailure();
         return false;
     }
-    return stateReplace(kOutboxTmp, kOutboxPath, kOutboxBak);
+    if (!stateReplace(kOutboxTmp, kOutboxPath, kOutboxBak)) {
+        stateNoteWriteFailure();
+        return false;
+    }
+    return true;
 }
 
 }  // namespace kk

@@ -684,7 +684,6 @@ void syncPrefetchStep() {
 // now always runs Full, whatever Y1 says.
 void startSyncJob(SyncKind kind, bool modal, bool coldBoot) {
     if (kind == SyncKind::Skip) return;
-    if (state().storage.gFsFormatPrompt) return;  // wait for the storage choice
     if (!state().storage.gSdOk || !state().storage.gFontPack.ready() || !kk::DevToken::has() || !kk::DevWifi::hasSaved()) {
         state().display.gDirty = true;
         return;

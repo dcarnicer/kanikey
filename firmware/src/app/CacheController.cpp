@@ -74,6 +74,7 @@
 #include "wk/RomajiIme.h"
 #include "wk/SessionStats.h"
 #include "wk/Stats.h"
+#include "wk/StorageGate.h"
 #include "wk/SubjectText.h"
 #include "wk/Time.h"
 #include "ui/Theme.h"
@@ -463,6 +464,42 @@ bool mountSd() {
                   static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL |
                                                                          MALLOC_CAP_8BIT)));
     return true;
+}
+
+bool remountCard() {
+    if (!state().storage.gSdOk) state().storage.gSdOk = mountSd();
+    state().storage.gFsOk = kk::stateFsReady();
+    if (state().storage.gFsOk) {
+        const kk::RemountAction action = kk::remountAction(
+            true, state().outbox.gOutbox.empty(), state().storage.gOutboxUnsaved);
+        if (action == kk::RemountAction::SaveRam) {
+            // Before anything else: unsaved reviews go to the card first.
+            saveOutbox();
+            Serial.printf("[sd] remount: saving %u RAM reviews\n",
+                          static_cast<unsigned>(state().outbox.gOutbox.size()));
+        } else if (action == kk::RemountAction::LoadCard) {
+            kk::outboxLoad(state().outbox.gOutbox);
+            state().storage.gOutboxUnsaved = false;
+        }
+    }
+    return state().storage.gSdOk;
+}
+
+void storageRecheckAfterWriteFailure() {
+    if (kk::stateFsReady()) {
+        // The card answers, so the write failed for another reason. The outbox
+        // stays unsaved; the next save or remount retries it.
+        Serial.println("[sd] write failed; card still present");
+        return;
+    }
+    const bool wasReady = state().storage.gFsOk;
+    state().storage.gFsOk = false;
+    state().storage.gSdOk = false;
+    kk::stateReleaseCard();
+    Serial.println("[sd] card gone; reviews stay in RAM until it is back");
+    if (kk::cardChangeNotice(wasReady, false) == kk::StorageNotice::CardRemoved)
+        cardRemovedNotice();
+    state().display.gDirty = true;
 }
 
 bool cacheIsStale() { return cacheAgeSeconds() >= 24u * 3600u; }

@@ -4248,6 +4248,7 @@ void run_mem21_tests();
 void run_mem33_tests();
 void run_mem30_tests();
 void run_sto_tests();
+void run_sto05_tests();
 
 // ---------------------------------------------------------------- reminder (REM-02)
 
@@ -4821,5 +4822,6 @@ int main(int, char**) {
     run_mem33_tests();
     run_mem30_tests();
     run_sto_tests();
+    run_sto05_tests();
     return UNITY_END();
 }

@@ -10,7 +10,7 @@ a partition-table change, an erase) loses nothing while the card stays in.
 | STO-02 | Settings file on the card | P1 | M | ARCH-02 | 1 | todo |
 | STO-03 | Credentials file on the card | P1 | M | STO-02 | 2 | todo |
 | STO-04 | One-time migration from LittleFS and NVS | P1 | M | STO-01, STO-02, STO-03 | 3 | todo |
-| STO-05 | No card and card removal | P1 | M | STO-01 | 2 | todo |
+| STO-05 | No card and card removal | P1 | M | STO-01 | 2 | review (host build); device check pending |
 | STO-06 | Docs and hardware pass | P1 | S | STO-01…STO-05 | 4 | todo |
 | STO-07 | Drop the LittleFS partition (optional) | P3 | M | STO-04 shipped in one release | later | todo |
 

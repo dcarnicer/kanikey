@@ -438,10 +438,20 @@ void drawNotice() {
             title = "Outbox full";
             hint = pickHint("Enter: sync  Esc: home", "hold A: sync  B: home");
             break;
-        case NoticeAction::StorageFormat:
-            header = "STORAGE";
-            title = "Storage unreadable";
-            hint = pickHint("Enter: format  Esc: continue", "hold A: format  B: continue");
+        case NoticeAction::NoCard:
+            header = "SD CARD";
+            title = "No SD card";
+            hint = pickHint("Any key: continue", "any button: continue");
+            break;
+        case NoticeAction::CardRemoved:
+            header = "SD CARD";
+            title = "SD card removed.";
+            hint = pickHint("Any key: continue", "any button: continue");
+            break;
+        case NoticeAction::CardLowBattery:
+            header = "BATTERY";
+            title = "Battery low";
+            hint = pickHint("Any key: continue", "any button: continue");
             break;
         case NoticeAction::NeedsKeyboard:
             // Only a two-button board raises it; the Cardputer image drops it.
@@ -494,9 +504,43 @@ void needsKeyboardNotice(const char* line) {
     state().display.gDirty = true;
 }
 
+// STO-05: a notice whose line1/line2 are set here and that any key closes.
+void dismissOnlyNotice(NoticeAction action, const char* line1, const char* line2) {
+    snprintf(state().ui.gNoticeLine, sizeof state().ui.gNoticeLine, "%s", line1);
+    snprintf(state().ui.gNoticeLine2, sizeof state().ui.gNoticeLine2, "%s", line2);
+    state().ui.gNoticeAction = action;
+    state().ui.gNoticeActive = true;
+    state().display.gDirty = true;
+}
+
+void noCardNotice(const char* line) {
+    dismissOnlyNotice(NoticeAction::NoCard, line, "");
+}
+
+void cardRemovedNotice() {
+    dismissOnlyNotice(NoticeAction::CardRemoved, "Reviews are kept until the card is back.", "");
+}
+
+void cardLowBatteryNotice() {
+    dismissOnlyNotice(NoticeAction::CardLowBattery, "Reviews are kept in RAM only.",
+                      "Insert the card to save them.");
+}
+
+bool dismissOnlyNoticeShown() {
+    switch (state().ui.gNoticeAction) {
+        case NoticeAction::NeedsKeyboard:
+        case NoticeAction::NoCard:
+        case NoticeAction::CardRemoved:
+        case NoticeAction::CardLowBattery:
+            return true;
+        default:
+            return false;
+    }
+}
+
 void noticeKey(const KeyEvent& e) {
     if (!e.down) return;
-    if (state().ui.gNoticeAction == NoticeAction::NeedsKeyboard) {
+    if (dismissOnlyNoticeShown()) {
         state().ui.gNoticeActive = false;
         state().ui.gNoticeAction = NoticeAction::None;
         state().display.gDirty = true;

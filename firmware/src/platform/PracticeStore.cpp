@@ -41,14 +41,21 @@ bool practicePoolSave(uint32_t accountKey, const std::vector<Assignment>& assign
     if (!encodePracticePool(assignments, accountKey, nowSeconds(), &bytes)) return false;
     stateEnsureDirs();
     File file = stateFs().open(kPracticeTmp, "w");
-    if (!file) return false;
+    if (!file) {
+        stateNoteWriteFailure();
+        return false;
+    }
     const bool ok = file.write(bytes.data(), bytes.size()) == bytes.size();
     file.close();
     if (!ok) {
         stateFs().remove(kPracticeTmp);
+        stateNoteWriteFailure();
         return false;
     }
-    if (!stateReplace(kPracticeTmp, kPracticePath, kPracticeBak)) return false;
+    if (!stateReplace(kPracticeTmp, kPracticePath, kPracticeBak)) {
+        stateNoteWriteFailure();
+        return false;
+    }
     Serial.printf("[practice] pool saved: %u assignments\n",
                   static_cast<unsigned>(assignments.size()));
     return true;

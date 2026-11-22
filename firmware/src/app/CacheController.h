@@ -26,6 +26,13 @@ void evictCachedBatch(bool save);
 // the snapshot write to the caller (the review feedback defers it).
 void markCacheCompleted(uint32_t subjectId, uint32_t assignmentId, bool save = true);
 bool mountSd();
+// STO-05: mounts the card again and brings the state stores back. The RAM outbox
+// is saved first when it holds unsaved reviews, and it is never replaced by the
+// card's copy unless it is empty. Returns the card state (gSdOk).
+bool remountCard();
+// STO-05: a state write failed (stateTakeWriteFailure). If the card is gone the
+// state stores go off and the removal notice shows; the reviews stay in RAM.
+void storageRecheckAfterWriteFailure();
 bool cacheIsStale();
 void cacheStatusLine(char* out, size_t n);
 

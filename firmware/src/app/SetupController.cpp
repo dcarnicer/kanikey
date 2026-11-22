@@ -136,8 +136,7 @@ bool portalRecheckPack() {
     // Always defer a real check, even when both packs are already ready: the
     // page's Check pack again is the explicit full-CRC path. Opening inside
     // the HTTP handler was the FIX-25 repro; loop() does it after the response.
-    if (!state().storage.gSdOk) state().storage.gSdOk = mountSd();
-    if (!state().storage.gSdOk) return false;
+    if (!remountCard()) return false;
     // Opening inside the handler is unsafe and the CRC takes ~3.6 s. loop()
     // does it after the response, so the next page load shows the new status.
     // A working font pack keeps the immediate "ready" answer; the radical
@@ -572,8 +571,14 @@ void retryBoot() {
         return;
     }
     if (!state().storage.gSdOk) {
-        state().storage.gSdOk = mountSd();
-        if (state().storage.gSdOk) openGlyphPacks();
+        // STO-05: the card is back or still missing. Without it the notice says
+        // why; the boot screens below need the card and must not run.
+        if (remountCard()) {
+            openGlyphPacks();
+        } else {
+            noCardNotice("Insert the SD card, then press Enter.");
+            return;
+        }
     }
     if (state().storage.gSdOk && !state().storage.gFontPack.ready()) openGlyphPacks();
     if (state().storage.gSdOk && state().storage.gFontPack.ready() && !state().session.gHaveSummary && kk::DevToken::has() && loadCache()) {
@@ -606,9 +611,7 @@ void retryBoot() {
             openWifiSetup(WifiSetupOrigin::Boot);
         return;
     }
-    if (!state().storage.gSdOk) {
-        snprintf(state().ui.gNetLine, sizeof state().ui.gNetLine, "SD: not mounted");
-    } else if (!state().storage.gFontPack.ready()) {
+    if (!state().storage.gFontPack.ready()) {
         snprintf(state().ui.gNetLine, sizeof state().ui.gNetLine, "Pack: %s",
                  state().storage.gFontPack.statusLine());
     } else if (!kk::DevToken::has()) {

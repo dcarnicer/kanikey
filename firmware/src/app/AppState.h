@@ -49,8 +49,12 @@ struct DisplayState {
 
 struct StorageState {
     bool gSdOk = false;
-    bool gFsOk = false;
-    bool gFsFormatPrompt = false;
+    bool gFsOk = false;  // the state store is ready: the card is mounted with /kanikey/state
+    // STO-05: the RAM outbox has changes the card does not have (no card, or a
+    // failed save). Cleared by a successful save or by loading the card's copy.
+    bool gOutboxUnsaved = false;
+    // STO-05: the one-time low-battery warning for RAM-only reviews has been shown.
+    bool gUnsavedWarned = false;
 #ifdef KANIKEY_DEV
     // Dev-only simulation: pretend the device is on battery so the idle-sleep
     // path can run while USB is attached for the serial log.
@@ -343,8 +347,10 @@ enum class NoticeAction : uint8_t {
     LessonError,
     LessonStart,
     OutboxFull,
-    StorageFormat,
     NeedsKeyboard,  // PD-03: a two-button board refused a keyboard-only action
+    NoCard,         // STO-05: reviews or lessons need the card to start
+    CardRemoved,    // STO-05: the card went away mid-session; reviews stay in RAM
+    CardLowBattery, // STO-05: low battery with reviews held in RAM only
 };
 
 struct LogLine {
