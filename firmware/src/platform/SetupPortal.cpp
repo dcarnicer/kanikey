@@ -15,7 +15,9 @@
 #include "platform/DeviceSettings.h"
 #include "platform/DevToken.h"
 #include "platform/DevWifi.h"
+#include "platform/StateFs.h"
 #include "wk/RandomCode.h"
+#include "wk/SettingsFile.h"
 
 namespace kk {
 
@@ -610,6 +612,11 @@ void SetupPortal::handleWifi() {
         sendPage("Enter a network name (1-32 characters).", false, 400);
         return;
     }
+    if (!stateFsReady()) {
+        sendPage("The SD card is needed to save the network. Insert the card and try again.",
+                 false, 503);
+        return;
+    }
     if (!DevWifi::saveCredentials(ssid, pass)) {
         sendPage("Could not save that network. Check the password (8-63 characters or empty for "
                  "an open network).",
@@ -648,6 +655,12 @@ void SetupPortal::handleToken() {
     int level = 0;
     if (!hooks_.validateToken(token, &user, &level, &error)) {
         sendPage(error.length() ? error : String("The token was rejected."), false, 400);
+        return;
+    }
+    if (!stateFsReady()) {
+        sendPage("The token is valid, but the SD card is needed to save it. Insert the card and "
+                 "enter the token again.",
+                 false, 503);
         return;
     }
     if (!DevToken::save(token)) {
@@ -804,13 +817,16 @@ void SetupPortal::handleTime() {
         return;
     }
     String zone = sanitizeZone(server_->arg("zone"));
+    // A rule that is too long or has characters outside the TZ alphabet falls
+    // back to the browser's fixed offset, as before. Without a card the zone is
+    // applied in RAM and not saved; that is a success with a note, not an error.
     String rule = server_->arg("tzr");
-    if (rule.length() > kTimeZoneRuleMax || !settingsSaveTimeZone(rule, zone)) {
+    if (rule.length() > kTimeZoneRuleMax || !settingsFileValidRule(rule.c_str(), rule.length()))
         rule = formatFixedTimeZone(offset);
-        if (!settingsSaveTimeZone(rule, zone)) {
-            server_->send(500, "text/plain", "bad zone");
-            return;
-        }
+    const bool zoneSaved = settingsSaveTimeZone(rule, zone);
+    if (!zoneSaved && stateFsReady()) {
+        server_->send(500, "text/plain", "bad zone");
+        return;
     }
     struct timeval tv {};
     tv.tv_sec = static_cast<time_t>(ms / 1000);
@@ -821,8 +837,13 @@ void SetupPortal::handleTime() {
     }
     timeSet_ = true;
     timeText_ = localClockText();
-    Serial.printf("[setup] clock from browser: %s, zone %s\n", timeText_.c_str(),
-                  zone.length() ? zone.c_str() : rule.c_str());
+    Serial.printf("[setup] clock from browser: %s, zone %s%s\n", timeText_.c_str(),
+                  zone.length() ? zone.c_str() : rule.c_str(),
+                  zoneSaved ? "" : ", not saved (no SD card)");
+    if (!zoneSaved) {
+        server_->send(200, "text/plain", timeText_ + " (zone not saved: no SD card)");
+        return;
+    }
     server_->send(200, "text/plain", timeText_);
 }
 

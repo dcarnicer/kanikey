@@ -52,6 +52,7 @@
 #include "platform/DevToken.h"
 #include "platform/DevWifi.h"
 #include "platform/GlyphPack.h"
+#include "platform/StateFs.h"
 #include "platform/HeapMark.h"
 #include "platform/JournalStore.h"
 #include "platform/OutboxStore.h"
@@ -960,7 +961,12 @@ void handleSerial() {
                 const String ssid = rest.substring(0, sep);
                 const String pass = rest.substring(sep + 1);
                 if (!kk::DevWifi::saveCredentials(ssid, pass)) {
-                    Serial.println("[wifi] not saved (bad SSID or password length)");
+                    if (stateFsReady()) {
+                        Serial.println("[wifi] not saved (bad SSID or password length)");
+                    } else {
+                        Serial.println("[wifi] not saved: the SD card is needed (insert it, then send w <ssid>|<pass> again)");
+                        snprintf(state().ui.gNetLine, sizeof state().ui.gNetLine, "NET: SD card needed");
+                    }
                 } else if (kk::DevWifi::connect(30000)) {
                     snprintf(state().ui.gNetLine, sizeof state().ui.gNetLine, "NET: %s", kk::DevWifi::ip().c_str());
                 } else {
@@ -997,10 +1003,13 @@ void handleSerial() {
                 } else {
                     runProbe();
                 }
+            } else if (!stateFsReady()) {
+                Serial.println("[auth] token not saved: the SD card is needed (insert it, then send k <token> again)");
             } else {
                 Serial.println("[auth] token not saved (empty or too long)");
             }
         } else if (state().ui.gSerialLine == "c") {
+            const bool cardReady = stateFsReady();
             kk::DevToken::clear();
             kk::wkClearAuthBlock();
             kk::journalClear();
@@ -1016,8 +1025,13 @@ void handleSerial() {
             state().sync.gOutboxAuthIssue = false;
             clearLevelUpNotice();
             state().session.gHaveUser = false;
-            Serial.println("[auth] token cleared");
-            snprintf(state().ui.gNetLine, sizeof state().ui.gNetLine, "API: token cleared");
+            if (cardReady) {
+                Serial.println("[auth] token cleared");
+                snprintf(state().ui.gNetLine, sizeof state().ui.gNetLine, "API: token cleared");
+            } else {
+                Serial.println("[auth] SD card needed: the token on the card is not cleared");
+                snprintf(state().ui.gNetLine, sizeof state().ui.gNetLine, "API: SD card needed");
+            }
         } else if (state().ui.gSerialLine == "d") {
             kk::DevWifi::disconnect();
             snprintf(state().ui.gNetLine, sizeof state().ui.gNetLine, "NET: off");
@@ -1264,6 +1278,8 @@ void handleSerial() {
             if (kk::DevToken::save("dev-token")) {
                 Serial.println("[auth] dev token saved (no probe)");
                 state().session.gHaveUser = false;
+            } else if (!stateFsReady()) {
+                Serial.println("[auth] dev token not saved: the SD card is needed");
             } else {
                 Serial.println("[auth] dev token save failed");
             }

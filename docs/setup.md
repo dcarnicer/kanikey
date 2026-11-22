@@ -108,8 +108,8 @@ other permissions; a token that passes setup but lacks one of them shows
 `Missing permissions` then.
 
 The token is pasted into a password field, so it is masked in the form. It is
-validated with `GET /user` before it is saved, stored in the device's NVS, and
-shown only as `configured` (About) or `A token is already stored` (setup page).
+validated with `GET /user` before it is saved, stored on the microSD card in
+`/kanikey/credentials.json` (obfuscated; see §10.1), and shown only as `configured` (About) or `A token is already stored` (setup page).
 It is never shown back, never logged, and only sent from the device to
 `api.wanikani.com`.
 
@@ -593,8 +593,10 @@ pio run -e cardputer-adv -t upload --upload-port /dev/cu.usbmodemXXXX
 
 Use `-e cardputer-adv-dev` in step 2 for the development image. The upload
 writes the bootloader, the table at 0x8000, `boot_app0` at 0xE000 (it selects
-`app0`) and the app at 0x10000. It does not erase NVS (0x9000), so the token,
-Wi-Fi and settings survive.
+`app0`) and the app at 0x10000. It does not erase NVS (0x9000). KaniKey reads
+the token and Wi-Fi from the card (§10.1), so they survive a reflash with the
+card in; until the STO-04 migration ships, a device that upgrades from an NVS
+build asks for the token and Wi-Fi once more.
 
 With step 1 done, the LittleFS region is erased, and the first boot formats it
 by itself (`[kk] LittleFS was blank: formatted ok in … ms` on the serial log):
@@ -702,8 +704,9 @@ The token, cache and outbox are not affected by a Wi-Fi change.
 
 ## 10. Privacy
 
-- The WaniKani token stays in NVS on the Cardputer. It is not sent to any
-  KaniKey server, is never logged and is never shown back.
+- The WaniKani token and the Wi-Fi password stay on your microSD card, in
+  obfuscated form (§10.1). They are not sent to any KaniKey server, are never
+  logged and are never shown back.
 - There is no KaniKey account, cloud sync or telemetry. The device contacts
   `api.wanikani.com`, its NTP servers and GitHub (firmware updates and the
   public font pack).
@@ -720,6 +723,33 @@ The token, cache and outbox are not affected by a Wi-Fi change.
 - **Sign out** removes the token and all cached account data: cache, journal,
   outbox, audio cache and practice data. It keeps Wi-Fi and the visual pack on
   the card.
+
+### 10.1 What the card holds
+
+KaniKey keeps its working data under `/kanikey/` on the microSD card:
+
+- the settings (`settings.json`), including the time zone;
+- the WaniKani token and the saved Wi-Fi network (`credentials.json`);
+- the unsent reviews, the review history, the critical-item list, the practice
+  stats and the Home snapshot (`state/`);
+- the visual packs, the subject cache and the audio.
+
+The device keeps only what belongs to the device itself.
+
+- **Obfuscated, not encrypted.** The token and the Wi-Fi password are XORed
+  with a key taken from the Cardputer's own chip and written in base64. That
+  stops a casual read of the card, but anyone with the card and the device's
+  MAC address can recover them. If the card is lost, revoke the token on
+  wanikani.com (**Settings → API Tokens**) and create a new one.
+- **Backup.** A backup is a copy of the `/kanikey` folder. Copying it back
+  restores the settings, the outbox and the rest. A copy of the credentials
+  works only on the device that made it.
+- **Another device.** Moving the card to another Cardputer means setting up
+  again. The boot screen says `Credentials are from another device`; enter the
+  token and the Wi-Fi network once more. The old file is not overwritten until
+  you save new credentials.
+- **No card.** The token and the Wi-Fi network cannot be saved without the card;
+  the setup page and the serial commands say so.
 
 ---
 

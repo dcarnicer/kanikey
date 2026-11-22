@@ -18,6 +18,7 @@
 #include "board/Board.h"
 #include "platform/DeviceSettings.h"
 #include "platform/DevWifi.h"
+#include "platform/StateFs.h"
 #include "ui/KeyInput.h"
 #include "ui/ListView.h"
 #include "ui/Theme.h"
@@ -118,6 +119,15 @@ void attemptJoin(WifiState& wifi) {
         state().display.gDirty = true;
         return;
     }
+    // Without the card the network could not be kept: refuse before joining.
+    if (!stateFsReady()) {
+        setNote(wifi, "SD card needed to save Wi-Fi: insert it", kErr);
+        wifi.gWifiStep = kk::wifiSecurityNeedsPassword(wifi.gWifiSecurity)
+                             ? WifiSetupStep::Password
+                             : WifiSetupStep::List;
+        state().display.gDirty = true;
+        return;
+    }
 
     wifi.gWifiStep = WifiSetupStep::Joining;
     setNote(wifi, "", kFaint);
@@ -144,7 +154,9 @@ void attemptJoin(WifiState& wifi) {
         // user on a connection the device cannot reproduce.
         kk::DevWifi::disconnect();
         wifi.gWifiFailure = kk::WifiJoinFailure::SaveFailed;
-        setNote(wifi, "save failed; try again", kErr);
+        setNote(wifi,
+                stateFsReady() ? "save failed; try again" : "SD card needed to save: insert it",
+                kErr);
         wifi.gWifiStep = kk::wifiSecurityNeedsPassword(wifi.gWifiSecurity)
                              ? WifiSetupStep::Password
                              : WifiSetupStep::List;

@@ -1541,3 +1541,41 @@ starts with the defaults. The old values stay in NVS for the migration. The
 settings are read once per boot. A card mounted after boot is not read until
 the remount path calls `settingsLoadFromCard()` (STO-05). The setup portal's
 time zone save fails without a card (STO-03 handles it).
+
+---
+
+## 2026-11-22 — Credentials on the card, obfuscated, not encrypted (STO-03)
+
+**Decision:** the WaniKani token and the saved Wi-Fi network live in
+`/kanikey/credentials.json` on the card. The token is `token_obf` and the
+password is `password_obf`: each is XORed with the 6-byte eFuse MAC and written
+as base64, with a CRC-8 check byte inside the XOR so a wrong key is detected.
+The ssid is plain text. `DevToken` and `DevWifi` keep their API and read the
+RAM cache after the first card read. The NVS copy is read only by the STO-04
+migration readers (`devTokenReadNvsForMigration`, `devWifiReadNvsForMigration`).
+
+**Why:** the owner chose the card over NVS (S3 in `docs/spec/13-sd-storage.md`):
+a reflash or an erase keeps the card, and a backup is a copy of `/kanikey`.
+The obfuscation follows CrossPoint's design, reimplemented here.
+
+**Obfuscation is not encryption.** The key is the device's MAC address, which is
+visible over the air. Anyone who has the card and the MAC can recover the token
+and the password. The defence is that the token can be revoked on wanikani.com,
+and that a copy from another device does not decode. Do not describe the file
+as protected against someone who has the card.
+
+**Rules:**
+- A wrong key reads as `WrongKey`: the token and the network count as absent,
+  the boot screen shows `Credentials are from another device` once, and the
+  file is not overwritten until new credentials are saved.
+- A malformed file counts as absent and is also kept until a save; the save
+  moves it to `credentials.bak`.
+- A plaintext `token` or `password` field is read and saved again obfuscated.
+- No card: nothing is read or saved. Saves return false and the setup page, the
+  on-device Wi-Fi setup and the `k`, `w`, `c` and `T` serial commands say the SD
+  card is needed.
+- Secrets never reach a log line or the screen.
+
+**Implications:** until STO-04 ships, a device that updates from an NVS build
+asks for the token and Wi-Fi again. The old NVS values are not erased. The
+Wi-Fi password is kept in RAM for the session, as the token already was.

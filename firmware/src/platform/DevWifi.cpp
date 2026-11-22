@@ -6,27 +6,18 @@
 #include <cstdio>
 #include <cstring>
 
+#include "platform/DevToken.h"
 #include "platform/HeapMark.h"
 
 namespace kk {
 
 namespace {
+// The pre-STO-03 NVS namespace. Only devWifiReadNvsForMigration reads it.
 constexpr const char* kNs = "net";
 constexpr const char* kKeySsid = "ssid";
 constexpr const char* kKeyPass = "pass";
 
-bool load(String& ssid, String& pass) {
-    Preferences p;
-    if (!p.begin(kNs, false)) return false;
-    if (!p.isKey(kKeySsid)) {
-        p.end();
-        return false;
-    }
-    ssid = p.getString(kKeySsid, "");
-    pass = p.isKey(kKeyPass) ? p.getString(kKeyPass, "") : String();
-    p.end();
-    return !ssid.isEmpty();
-}
+bool load(String& ssid, String& pass) { return credentialsWifi(&ssid, &pass); }
 
 void wipe(String& s) {
     if (s.length()) memset(const_cast<char*>(s.c_str()), 0, s.length());
@@ -138,19 +129,26 @@ bool DevWifi::saveCredentials(const String& ssid, const String& pass) {
             if (c < 0x20 || c > 0x7E) return false;
         }
     }
-    Preferences p;
-    if (!p.begin(kNs, false)) return false;
-    const bool ok = p.putString(kKeySsid, ssid) == ssid.length() &&
-                    p.putString(kKeyPass, pass) == pass.length();
-    p.end();
-    if (ok) Serial.printf("[wifi] saved \"%s\"\n", ssid.c_str());
+    const bool ok = credentialsSaveWifi(ssid, pass);
+    if (ok) Serial.printf("[wifi] saved \"%s\" on the card\n", ssid.c_str());
     return ok;
+}
+
+bool devWifiReadNvsForMigration(String* ssid, String* pass) {
+    if (!ssid || !pass) return false;
+    Preferences p;
+    if (!p.begin(kNs, true)) return false;
+    const bool present = p.isKey(kKeySsid);
+    if (present) *ssid = p.getString(kKeySsid, "");
+    if (present && p.isKey(kKeyPass)) *pass = p.getString(kKeyPass, "");
+    p.end();
+    return present && !ssid->isEmpty();
 }
 
 bool DevWifi::connect(uint32_t timeoutMs) {
     String ssid, pass;
     if (!load(ssid, pass)) {
-        Serial.println("[wifi] no saved credentials in NVS namespace net");
+        Serial.println("[wifi] no saved credentials on the card (none, or another device)");
         return false;
     }
     const bool ok = joinNetwork(ssid, pass, timeoutMs, nullptr, nullptr);
