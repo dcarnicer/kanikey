@@ -1,10 +1,12 @@
 #include "platform/DeviceSettings.h"
 
 #include <Preferences.h>
+#include <esp_heap_caps.h>
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <vector>
 
 #include "platform/StateFs.h"
@@ -36,11 +38,26 @@ constexpr const char* kKeyAutoSync = "sy.wake";
 constexpr const char* kKeySyncFull = "sy.full";
 constexpr const char* kKeyPrefetch = "sy.prefetch";
 
+// The time zone text in RAM. It lives on the heap (allocated on first use) so
+// that only a pointer sits in static RAM.
+struct TimeZoneText {
+    char rule[kTimeZoneRuleMax + 1];
+    char name[kTimeZoneNameMax + 1];
+};
+
+// Null when the heap refused the block: the time zone then reads as the default
+// and cannot be saved.
+TimeZoneText* zoneText() {
+    static TimeZoneText* text = nullptr;
+    if (!text)
+        text = static_cast<TimeZoneText*>(heap_caps_calloc(
+            1, sizeof(TimeZoneText), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+    return text;
+}
+
 // The RAM state. Defaults (and the default time zone) until settingsLoadFromCard().
 struct SettingsState {
     SettingsCache cache;
-    char tzRule[kTimeZoneRuleMax + 1] = {};
-    char tzName[kTimeZoneNameMax + 1] = {};
     // The card file was read, or is absent, with the card mounted. Writes are
     // allowed only then, so a save never replaces settings that were not read.
     bool cardLoaded = false;
@@ -83,14 +100,25 @@ bool cardWritable(const SettingsState& s) {
 
 // Writes the whole document for the RAM state. stateReplace installs it, so a
 // cut leaves either the old file or the complete new one.
+// The serialize buffer is taken from the heap for each save and freed on return,
+// so it costs no static RAM (saves are rare).
 bool writeCardFile(const SettingsState& s) {
-    static char buf[kSettingsFileBufferSize];
-    const size_t n = settingsFileWrite(s.cache, s.tzRule, s.tzName, buf, sizeof buf);
+    const TimeZoneText* text = zoneText();
+    std::unique_ptr<char, void (*)(void*)> buf(
+        static_cast<char*>(heap_caps_malloc(kSettingsFileBufferSize,
+                                            MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+        heap_caps_free);
+    if (!buf) {
+        Serial.println("[settings] no heap for the settings file: nothing saved");
+        return false;
+    }
+    const size_t n = settingsFileWrite(s.cache, text ? text->rule : "", text ? text->name : "",
+                                       buf.get(), kSettingsFileBufferSize);
     if (n == 0) return false;
     // "w" truncates a tmp left by a cut save; the file is closed before the install.
     File f = stateFs().open(kSettingsTmp, "w");
     if (!f) return false;
-    const size_t wrote = f.write(reinterpret_cast<const uint8_t*>(buf), n);
+    const size_t wrote = f.write(reinterpret_cast<const uint8_t*>(buf.get()), n);
     f.close();
     if (wrote != n) {
         stateFs().remove(kSettingsTmp);
@@ -151,8 +179,10 @@ void readCardFile(SettingsState* s) {
         Serial.printf("[settings] loaded from %s\n", kSettingsPath);
     }
     s->cache = cache;
-    std::memcpy(s->tzRule, zone.rule, sizeof s->tzRule);
-    std::memcpy(s->tzName, zone.name, sizeof s->tzName);
+    if (TimeZoneText* text = zoneText()) {
+        std::memcpy(text->rule, zone.rule, sizeof text->rule);
+        std::memcpy(text->name, zone.name, sizeof text->name);
+    }
     s->cardLoaded = true;
 }
 
@@ -191,8 +221,7 @@ bool settingsLoadFromCard() {
     s.writeBlocked = false;
     if (!stateFsReady()) {
         s.cache.load();
-        std::memset(s.tzRule, 0, sizeof s.tzRule);
-        std::memset(s.tzName, 0, sizeof s.tzName);
+        if (TimeZoneText* text = zoneText()) std::memset(text, 0, sizeof *text);
         s.cardLoaded = false;
         Serial.println("[settings] no card: defaults in use, changes are not saved");
         return false;
@@ -208,27 +237,29 @@ void settingsApplyTimeZone() {
 }
 
 String settingsTimeZoneRule() {
-    const SettingsState& s = settingsState();
-    return s.tzRule[0] ? String(s.tzRule) : String(kDefaultTimeZoneRule);
+    const TimeZoneText* text = zoneText();
+    return text && text->rule[0] ? String(text->rule) : String(kDefaultTimeZoneRule);
 }
 
-String settingsTimeZoneName() { return String(settingsState().tzName); }
+String settingsTimeZoneName() {
+    const TimeZoneText* text = zoneText();
+    return text ? String(text->name) : String();
+}
 
 bool settingsSaveTimeZone(const String& rule, const String& name) {
     if (!settingsFileValidRule(rule.c_str(), rule.length())) return false;
+    TimeZoneText* text = zoneText();
+    if (!text) return false;
     SettingsState& s = settingsState();
-    char oldRule[kTimeZoneRuleMax + 1];
-    char oldName[kTimeZoneNameMax + 1];
-    std::memcpy(oldRule, s.tzRule, sizeof oldRule);
-    std::memcpy(oldName, s.tzName, sizeof oldName);
+    TimeZoneText old;
+    std::memcpy(&old, text, sizeof old);
 
     const String clean = name.length() > kTimeZoneNameMax ? name.substring(0, kTimeZoneNameMax) : name;
-    std::snprintf(s.tzRule, sizeof s.tzRule, "%s", rule.c_str());
-    std::snprintf(s.tzName, sizeof s.tzName, "%s", clean.c_str());
+    std::snprintf(text->rule, sizeof text->rule, "%s", rule.c_str());
+    std::snprintf(text->name, sizeof text->name, "%s", clean.c_str());
     const bool writable = cardWritable(s);
     if (writable && !writeCardFile(s)) {
-        std::memcpy(s.tzRule, oldRule, sizeof s.tzRule);
-        std::memcpy(s.tzName, oldName, sizeof s.tzName);
+        std::memcpy(text, &old, sizeof old);
         return false;
     }
     setenv("TZ", rule.c_str(), 1);

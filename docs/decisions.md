@@ -1508,3 +1508,36 @@ in `THIRD_PARTY_NOTICES.md`.
 every task and subagent. The STO tasks (`docs/spec/13-sd-storage.md`)
 reimplement CrossPoint's SD storage design rather than copying it. Any later
 copy from CrossPoint names the file and its origin in its header.
+
+## 2026-11-22 — STO-02: settings in /kanikey/settings.json
+
+**Decision:** every setting and the time zone live in `/kanikey/settings.json`
+on the card, not in NVS namespace `kanikey`. The file holds
+`{"version":1,"settings":{...},"tzrule":"...","tzname":"..."}`, keyed by the
+registry's NVS key names. `platform/DeviceSettings` reads it once after the
+card mounts and keeps it in RAM. A changed value rewrites the file through
+`stateReplace`; a no-op set writes nothing. This supersedes the NVS part of
+"2026-11-19 — Settings registry and generic NVS access (ARCH-02)". The
+registry, defaults and choice rules are unchanged.
+
+**Why:** settings are user data, like the outbox and the journal. NVS is lost
+on a full erase or another firmware image; the card survives both. A JSON file
+can also be read and edited on a computer.
+
+**Rules:**
+- A malformed file is renamed to `settings.bad` and the defaults are used. An
+  existing `settings.bad` is never overwritten; then the malformed file stays
+  in place and saves are blocked.
+- No card: the settings run on defaults. A set changes RAM only and returns
+  false, and the caller reports it.
+- A value outside its choice list falls back to its default. Unknown keys are
+  dropped on the next save.
+- The old NVS values are not erased. They are read only by
+  `settingsReadNvsForMigration()`, a read-only function for the STO-04 copy.
+  Normal operation never reads or writes NVS for settings.
+
+**Implications:** until STO-04 ships, a device that updates from an NVS build
+starts with the defaults. The old values stay in NVS for the migration. The
+settings are read once per boot. A card mounted after boot is not read until
+the remount path calls `settingsLoadFromCard()` (STO-05). The setup portal's
+time zone save fails without a card (STO-03 handles it).
