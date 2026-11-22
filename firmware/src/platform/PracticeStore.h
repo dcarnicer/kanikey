@@ -1,5 +1,6 @@
 #pragma once
-// Persistent apprentice-assignment pool for offline practice modes.
+// Persistent apprentice-assignment pool for offline practice modes, on the SD
+// card: /kanikey/state/practice.bin, with .tmp and .bak copies (platform/StateFs.h).
 #include <cstdint>
 #include <vector>
 

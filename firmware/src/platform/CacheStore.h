@@ -1,6 +1,7 @@
 #pragma once
-// Persistent cache files: the Home/batch snapshot on LittleFS and the subject
-// payload on the microSD card. Both use temp + rename with a .bak copy.
+// Persistent cache files on the microSD card: the Home/batch snapshot under
+// /kanikey/state (STO-01) and the subject payload under /kanikey/cache. Both
+// use temp + stateReplace with a .bak copy (see platform/StateFs.h).
 #include <FS.h>
 
 #include "wk/Cache.h"

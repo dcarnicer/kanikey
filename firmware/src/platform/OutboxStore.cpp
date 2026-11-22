@@ -1,17 +1,16 @@
 #include "platform/OutboxStore.h"
 
-#include <LittleFS.h>
+#include <Arduino.h>
+#include <FS.h>
 
 #include <cstring>
 
+#include "platform/StateFs.h"
 #include "wk/Crc32.h"
 
 namespace kk {
 
 namespace {
-constexpr const char* kPath = "/state/outbox.bin";
-constexpr const char* kTmp = "/state/outbox.tmp";
-constexpr const char* kBak = "/state/outbox.bak";
 constexpr uint16_t kVersion = 1;
 constexpr size_t kHeaderBytes = 16;
 constexpr size_t kRecordBytes = 24;
@@ -32,21 +31,6 @@ uint16_t get16(const uint8_t* p) {
 uint32_t get32(const uint8_t* p) {
     return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
            (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
-}
-
-bool readFile(const char* path, std::vector<uint8_t>* out) {
-    if (!LittleFS.exists(path)) return false;
-    File f = LittleFS.open(path, "r");
-    if (!f) return false;
-    out->clear();
-    out->reserve(static_cast<size_t>(f.size()));
-    while (f.available()) {
-        const int c = f.read();
-        if (c < 0) break;
-        out->push_back(static_cast<uint8_t>(c));
-    }
-    f.close();
-    return true;
 }
 
 bool parse(const std::vector<uint8_t>& bytes, std::vector<OutboxItem>* out) {
@@ -84,21 +68,23 @@ bool writeAll(File& f, const uint8_t* data, size_t n) {
 }  // namespace
 
 bool outboxLoad(std::vector<OutboxItem>& items) {
+    // Recovery order: a .tmp whose CRC checks is a complete save that was cut
+    // before it was installed, so it is newer than the main file. Then the main
+    // file, then .bak.
+    constexpr size_t kMaxBytes = kHeaderBytes + kOutboxMax * kRecordBytes;
     std::vector<uint8_t> bytes;
-    if (!readFile(kPath, &bytes) || !parse(bytes, &items)) {
-        // A save cut between its two renames leaves the complete new outbox in
-        // .tmp (it was closed before the first rename), so that copy comes first.
+    if (stateReadFile(kOutboxTmp, kHeaderBytes, kMaxBytes, &bytes) && parse(bytes, &items)) {
+        Serial.println("[outbox] recovered from .tmp");
+    } else {
         bytes.clear();
-        if (readFile(kTmp, &bytes) && parse(bytes, &items)) {
-            Serial.println("[outbox] recovered from .tmp");
-        } else {
+        if (!stateReadFile(kOutboxPath, kHeaderBytes, kMaxBytes, &bytes) || !parse(bytes, &items)) {
             bytes.clear();
-            if (readFile(kBak, &bytes) && parse(bytes, &items)) {
-                Serial.println("[outbox] recovered from .bak");
-            } else {
+            if (!stateReadFile(kOutboxBak, kHeaderBytes, kMaxBytes, &bytes) ||
+                !parse(bytes, &items)) {
                 items.clear();
                 return false;
             }
+            Serial.println("[outbox] recovered from .bak");
         }
     }
     Serial.printf("[outbox] loaded %u pending\n", static_cast<unsigned>(items.size()));
@@ -107,7 +93,7 @@ bool outboxLoad(std::vector<OutboxItem>& items) {
 
 bool outboxSave(const std::vector<OutboxItem>& items) {
     if (items.size() > kOutboxMax) return false;
-    LittleFS.mkdir("/state");
+    stateEnsureDirs();
     const size_t n = items.size();
     std::vector<uint8_t> bytes(kHeaderBytes + n * kRecordBytes);
     std::memcpy(bytes.data(), "KKOB", 4);
@@ -128,31 +114,18 @@ bool outboxSave(const std::vector<OutboxItem>& items) {
     }
     put32(bytes.data() + 8, crc32(bytes.data() + kHeaderBytes, n * kRecordBytes));
 
-    File f = LittleFS.open(kTmp, "w");
+    // "w" truncates a tmp left by a cut save. The new file is complete and closed
+    // before stateReplace, so every cut point keeps either the old outbox or the
+    // new one readable (outboxLoad reads .tmp first).
+    File f = stateFs().open(kOutboxTmp, "w");
     if (!f) return false;
     const bool ok = writeAll(f, bytes.data(), bytes.size());
     f.close();
     if (!ok) {
-        LittleFS.remove(kTmp);
+        stateFs().remove(kOutboxTmp);
         return false;
     }
-    // Two renames instead of a copy of the old file. LittleFS rename replaces an
-    // existing target, and the new file is complete before the first rename:
-    //  - a power cut before the first rename keeps the previous outbox;
-    //  - between the renames the new outbox is in .tmp (outboxLoad reads it);
-    //  - after the second rename, the new outbox is in place and .bak holds the
-    //    previous one.
-    const bool hadMain = LittleFS.exists(kPath);
-    if (hadMain && !LittleFS.rename(kPath, kBak)) {
-        LittleFS.remove(kTmp);
-        return false;
-    }
-    if (!LittleFS.rename(kTmp, kPath)) {
-        if (hadMain) LittleFS.rename(kBak, kPath);  // put the previous outbox back
-        LittleFS.remove(kTmp);
-        return false;
-    }
-    return true;
+    return stateReplace(kOutboxTmp, kOutboxPath, kOutboxBak);
 }
 
 }  // namespace kk

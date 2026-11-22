@@ -84,7 +84,7 @@ below for completeness only.
 
 `GET /v2/reviews` is deprecated and returns an empty `data` array (verified in
 the WaniKani API reference, 2026-11-01), so KaniKey does not call it. Review
-history and streak come from `/state/journal.bin` on LittleFS: 16-byte records
+history and streak come from `/kanikey/state/journal.bin` on the SD card: 16-byte records
 in 520-byte CRC-checked blocks, scoped to the account key, with a 4,000-record
 ring. Subjects fetched outside the current batch can be kept in the microSD
 catalog (`/kanikey/cache/catalog/<id>.kkc`, `KKSB` payload plus a `KKCT` meta
@@ -175,7 +175,7 @@ available_at, resurrected_at, hidden, data_updated_at
   `unlocked_at != null`.
 
 **Practice pool (2026-11-06; stage split 2026-11-19).** A full sync refreshes
-`/state/practice.bin` with apprentice assignments (stages 1-4) and the current
+`/kanikey/state/practice.bin` with apprentice assignments (stages 1-4) and the current
 level's kanji, up to 256. The all-levels apprentice set is fetched as four
 separate `srs_stages=1`, `2`, `3`, `4` requests: one combined
 `srs_stages=1,2,3,4` body for a real account exceeds the shared 32 KB body cap,
@@ -354,7 +354,7 @@ paginated with `page_after_id` (up to ten 500-record pages). The client keeps
 the resource `id` for the cursor and `total_answers = meaning + reading correct
 and incorrect`, then fetches the matching assignments by `subject_ids` and
 drops hidden, burned (`srs_stage == 9`) and fewer-than-five-answer statistics.
-The result is sorted worst-first, stored in `/state/critical.bin` and used by
+The result is sorted worst-first, stored in `/kanikey/state/critical.bin` and used by
 the optional `Critical first` review order. A 403, 429, network or parse error
 shows `unavailable` and keeps the previous list; it never fails the sync.
 
@@ -430,9 +430,10 @@ previous cached value.
 ### 5.2 Cold start
 
 ```
-1. Mount LittleFS and microSD
-2. Load the outbox; load the cached Home/user/batch if the card/pack and
-   account match
+1. Mount microSD (the state stores are on the card, `/kanikey/state`; the
+   LittleFS partition is read only by the one-time migration, STO-04)
+2. Load the outbox from the card; load the cached Home/user/batch if the
+   card/pack and account match
 3. If the token or Wi-Fi is missing: use the cache if there is one, otherwise
    open the setup portal
 4. Otherwise: run the sync below
@@ -596,7 +597,8 @@ offset  field              type
         (record size 24 B)
 ```
 
-- It is written to LittleFS with `temp + rename` and a `.bak` copy; the file
+- It is written to `/kanikey/state/outbox.bin` on the card with `temp` and
+  `stateReplace` (see §7.2) and a `.bak` copy; the file
   header carries the CRC32 over the records.
 - `http_code` uses the two reserved bytes at offset 22; the record and the file
   version do not change. Files written before this field load with `0`.
@@ -705,9 +707,9 @@ confirmation.
 | Data | Where | Lifetime | Invalidation |
 |---|---|---|---|
 | Token, Wi-Fi, settings | NVS | Until logout | User action |
-| `user` | LittleFS snapshot | Until next sync | Sync / token change |
-| `summary` | LittleFS snapshot | Until next sync; stale after 24 h | Sync / after session |
-| Assignments | LittleFS snapshot | Until next sync | Sync / review response |
+| `user` | Card snapshot (`/kanikey/state/cache.bin`) | Until next sync | Sync / token change |
+| `summary` | Card snapshot (`/kanikey/state/cache.bin`) | Until next sync; stale after 24 h | Sync / after session |
+| Assignments | Card snapshot (`/kanikey/state/cache.bin`) | Until next sync | Sync / review response |
 | Subjects | microSD | Immutable by ID | `data_updated_at` if refreshed |
 | Study materials | merged into Subjects (microSD) | Until subject refresh | New review/lesson batch |
 | Review statistics | merged into Subjects (microSD) | Until subject refresh | New review batch |
@@ -727,15 +729,20 @@ confirmation.
 
 - Write `.tmp`, `fsync`/`close`, rename over the destination.
 - Keep a `.bak` of assignments and outbox.
-- The outbox save copies `main` to `.bak` first, then renames `.tmp` over
-  `main`, so a power cut between the two steps keeps the previous outbox.
-- The Home/batch snapshot and the subject cache use the same order (FIX-26):
-  the old file is copied to `.bak`, then `.tmp` replaces `main` in one rename.
-  FAT (the SD card, where the subject cache lives) refuses to rename onto an
-  existing file, so there `main` is renamed to `.bak` and `.tmp` to `main`,
-  without a copy (the card is mounted with four file slots, so the pack, a
-  catalog file and a directory scan can coexist); a power cut in between leaves
-  `.bak`, which the loader falls back to. The save opens `.tmp` with `w`, which
+- All state files are on the SD card (STO-01, `/kanikey/state`). FAT refuses to
+  rename onto an existing file, so every whole-file save uses one sequence,
+  `stateReplace` (`platform/StateFs.h`): remove `.bak`, `main` -> `.bak`,
+  `.tmp` -> `main`; a failed step puts the previous file back. A power cut
+  between the renames leaves the complete new file in `.tmp` (the loaders read
+  `.tmp` first when its CRC checks), or the previous one in `.bak`.
+- The journal is the exception to "tmp first": its rewrite is installed the
+  same way, but the loader uses `main` when it exists and `.tmp` only when
+  `main` is gone (`wk/StateRecover`), because a partly written `.tmp` cannot be
+  told from a complete one without a CRC.
+- The Home/batch snapshot and the subject cache use the same sequence (FIX-26).
+  The card is mounted with five file slots: the font pack, the radical pack, a
+  playing clip, and the two files of a journal rewrite can all be open at once.
+  The save opens `.tmp` with `w`, which
   truncates a leftover from a crashed
   save; on this framework `exists()` and `remove()` both log an error when the
   file is absent, so the happy path calls neither. The first save on an empty
@@ -751,13 +758,14 @@ confirmation.
   (plus the subject data that is already in RAM), independent of the file size.
   The bytes on disk and the version are unchanged.
 - Never delete the outbox before the POST is confirmed.
-- LittleFS is mounted read-only first (`LittleFS.begin(false)`); a failed mount
-  never formats. The device asks (`Storage unreadable`, `Enter: format  Esc:
-  continue`). `Esc` continues without storage: outbox and cache writes become
-  no-ops and Home shows `Storage unavailable`.
+- No store formats anything. Without a mounted card (or without
+  `/kanikey/state`) `storage.gFsOk` is false: outbox and cache writes become
+  no-ops and Home shows `Storage unavailable`. The old LittleFS format prompt
+  (`Storage unreadable`) is gone: LittleFS no longer holds state.
 
 **Implementation (2026-10-29; version 12 2026-11-19).** The Home/user/batch
-snapshot is `/state/cache.bin` (`KKCA`, version 12); the batch subjects are
+snapshot is `/kanikey/state/cache.bin` (`KKCA`, version 12; moved from LittleFS
+by STO-01); the batch subjects are
 `/kanikey/cache/subjects.bin` (`KKCS`, version 14) on SD. Version 3 added the
 study-material notes to each cached subject, version 4 added the review
 presentation order, version 5 added the vacation timestamp, version 6 added the
@@ -813,7 +821,7 @@ JsonStream (whole body in the shared 32 KB buffer)
 SubjectSink / AssignmentSink
         │ records
         ▼
-store (LittleFS or SD)
+store (SD card)
 ```
 
 - Own parser, no dependencies, with a context-stack cap (32 in the
@@ -1003,7 +1011,7 @@ previous version. It is not an append-only log.
 
 ### 11.4 Cache header
 
-Both `KKCA` (LittleFS) and `KKCS` (SD) start with the same 24-byte header:
+Both `KKCA` (`/kanikey/state`) and `KKCS` (`/kanikey/cache`) start with the same 24-byte header:
 
 ```
 0   magic         4 B   "KKCA" or "KKCS"
@@ -1024,7 +1032,7 @@ subjects.
 
 The current build keeps session counters in RAM only (`SessionStats`): reviews,
 correct/incorrect by type, accuracy and elapsed time for the summary screen.
-They are discarded when the session ends and are not written to LittleFS.
+They are discarded when the session ends and are not written to any store.
 Lifetime counters, initial/final-stage history and rebuild logic are future
 work.
 

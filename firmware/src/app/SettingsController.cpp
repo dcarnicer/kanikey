@@ -1,6 +1,5 @@
 // Settings, pause, low battery, About and the firmware update UI.
 #include <Arduino.h>
-#include <LittleFS.h>
 #include <SD.h>
 #include <SPI.h>
 #include <WiFi.h>

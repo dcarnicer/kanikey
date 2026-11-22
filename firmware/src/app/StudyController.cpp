@@ -1,6 +1,5 @@
 // Extra study menu, critical-items list and practice sessions.
 #include <Arduino.h>
-#include <LittleFS.h>
 #include <SD.h>
 #include <SPI.h>
 #include <WiFi.h>

@@ -1,6 +1,5 @@
 // Shared UI primitives: canvas, frame target, log, loading/notice frames.
 #include <Arduino.h>
-#include <LittleFS.h>
 #include <SD.h>
 #include <SPI.h>
 #include <WiFi.h>
@@ -501,36 +500,6 @@ void noticeKey(const KeyEvent& e) {
         state().ui.gNoticeActive = false;
         state().ui.gNoticeAction = NoticeAction::None;
         state().display.gDirty = true;
-        return;
-    }
-    if (state().storage.gFsFormatPrompt) {
-        if (e.key == Key::Esc) {
-            // Continue without storage: the in-memory outbox and cache only.
-            state().storage.gFsFormatPrompt = false;
-            state().storage.gFsOk = false;
-            state().ui.gNoticeActive = false;
-            state().ui.gNoticeAction = NoticeAction::None;
-            snprintf(state().ui.gNetLine, sizeof state().ui.gNetLine, "Storage unavailable");
-            Serial.println("[kk] continuing without storage");
-            continueBootAfterStorage();
-            return;
-        }
-        if (e.key == Key::Enter) {
-            if (LittleFS.begin(true)) {
-                state().storage.gFsOk = true;
-                state().storage.gFsFormatPrompt = false;
-                state().ui.gNoticeActive = false;
-                state().ui.gNoticeAction = NoticeAction::None;
-                kk::outboxLoad(state().outbox.gOutbox);
-                Serial.printf("[outbox] pending %u\n",
-                              static_cast<unsigned>(kk::outboxPendingCount(state().outbox.gOutbox)));
-                continueBootAfterStorage();
-            } else {
-                snprintf(state().ui.gNoticeLine, sizeof state().ui.gNoticeLine, "Format failed; try again");
-                state().display.gDirty = true;
-            }
-            return;
-        }
         return;
     }
     if (e.key == Key::Esc) {

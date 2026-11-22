@@ -6,7 +6,7 @@ a partition-table change, an erase) loses nothing while the card stays in.
 
 | ID | Title | Priority | Size | Depends on | Wave | Status |
 |---|---|---|---|---|---|---|
-| STO-01 | State stores on the card | P1 | M | none | 1 | todo |
+| STO-01 | State stores on the card | P1 | M | none | 1 | review (host build); device check pending |
 | STO-02 | Settings file on the card | P1 | M | ARCH-02 | 1 | todo |
 | STO-03 | Credentials file on the card | P1 | M | STO-02 | 2 | todo |
 | STO-04 | One-time migration from LittleFS and NVS | P1 | M | STO-01, STO-02, STO-03 | 3 | todo |

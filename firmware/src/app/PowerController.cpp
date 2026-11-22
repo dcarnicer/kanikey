@@ -1,6 +1,5 @@
 // Status frame, screen wake and the idle dim/blank/sleep tick.
 #include <Arduino.h>
-#include <LittleFS.h>
 #include <SD.h>
 #include <SPI.h>
 #include <WiFi.h>

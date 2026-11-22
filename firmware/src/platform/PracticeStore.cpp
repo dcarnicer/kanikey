@@ -1,14 +1,16 @@
 #include "platform/PracticeStore.h"
 
-#include <LittleFS.h>
+#include <Arduino.h>
+#include <FS.h>
 
 #include <ctime>
+
+#include "platform/StateFs.h"
 
 namespace kk {
 
 namespace {
-constexpr const char* kPath = "/state/practice.bin";
-constexpr const char* kTmp = "/state/practice.tmp";
+constexpr size_t kMinBytes = 20;
 constexpr size_t kMaxBytes = 16 + kPracticePoolMax * 24 + 4;
 
 uint32_t nowSeconds() {
@@ -19,53 +21,44 @@ uint32_t nowSeconds() {
 
 bool practicePoolLoad(uint32_t accountKey, std::vector<Assignment>* out) {
     if (!out || accountKey == 0) return false;
-    File file = LittleFS.open(kPath, "r");
-    if (!file) return false;
-    const size_t size = static_cast<size_t>(file.size());
-    if (size < 20 || size > kMaxBytes) {
-        file.close();
-        return false;
+    // Recovery order: a complete .tmp (a save cut before its install), then the
+    // main file, then .bak.
+    const char* const paths[] = {kPracticeTmp, kPracticePath, kPracticeBak};
+    std::vector<uint8_t> bytes;
+    for (const char* path : paths) {
+        if (!stateReadFile(path, kMinBytes, kMaxBytes, &bytes)) continue;
+        if (!decodePracticePool(bytes.data(), bytes.size(), accountKey, out)) continue;
+        if (path != kPracticePath) Serial.printf("[practice] recovered from %s\n", path);
+        Serial.printf("[practice] pool loaded: %u assignments\n",
+                      static_cast<unsigned>(out->size()));
+        return true;
     }
-    std::vector<uint8_t> bytes(size);
-    size_t got = 0;
-    while (got < size) {
-        const int n = file.read(bytes.data() + got, size - got);
-        if (n <= 0) break;
-        got += static_cast<size_t>(n);
-    }
-    file.close();
-    if (got != size || !decodePracticePool(bytes.data(), bytes.size(), accountKey, out))
-        return false;
-    Serial.printf("[practice] pool loaded: %u assignments\n",
-                  static_cast<unsigned>(out->size()));
-    return true;
+    return false;
 }
 
 bool practicePoolSave(uint32_t accountKey, const std::vector<Assignment>& assignments) {
     std::vector<uint8_t> bytes;
     if (!encodePracticePool(assignments, accountKey, nowSeconds(), &bytes)) return false;
-    LittleFS.mkdir("/state");
-    File file = LittleFS.open(kTmp, "w");
+    stateEnsureDirs();
+    File file = stateFs().open(kPracticeTmp, "w");
     if (!file) return false;
     const bool ok = file.write(bytes.data(), bytes.size()) == bytes.size();
     file.close();
     if (!ok) {
-        LittleFS.remove(kTmp);
+        stateFs().remove(kPracticeTmp);
         return false;
     }
-    if (LittleFS.exists(kPath)) LittleFS.remove(kPath);
-    if (!LittleFS.rename(kTmp, kPath)) {
-        LittleFS.remove(kTmp);
-        return false;
-    }
+    if (!stateReplace(kPracticeTmp, kPracticePath, kPracticeBak)) return false;
     Serial.printf("[practice] pool saved: %u assignments\n",
                   static_cast<unsigned>(assignments.size()));
     return true;
 }
 
 void practicePoolClear() {
-    if (LittleFS.exists(kPath)) LittleFS.remove(kPath);
-    if (LittleFS.exists(kTmp)) LittleFS.remove(kTmp);
+    fs::FS& fs = stateFs();
+    if (fs.exists(kPracticePath)) fs.remove(kPracticePath);
+    if (fs.exists(kPracticeTmp)) fs.remove(kPracticeTmp);
+    if (fs.exists(kPracticeBak)) fs.remove(kPracticeBak);
 }
 
 }  // namespace kk

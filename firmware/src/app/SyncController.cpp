@@ -2,7 +2,6 @@
 // request steps they share. Each syncAdvance() call performs at most one
 // request, so loop() keeps handling keys and Home stays visible.
 #include <Arduino.h>
-#include <LittleFS.h>
 #include <SD.h>
 #include <SPI.h>
 #include <WiFi.h>

@@ -71,6 +71,7 @@
 #include "platform/SetupPortal.h"
 #include "platform/Sound.h"
 #include "platform/SpeakerPower.h"
+#include "platform/StateFs.h"
 #include "platform/SubjectCatalog.h"
 #include "platform/WkProbe.h"
 #include "platform/WkReviewStatistics.h"
@@ -1230,33 +1231,34 @@ void setup() {
     Serial.printf("[kk] idle dim %d s, blank %d s, sleep %d s\n", kk::settingsDimSeconds(),
                   kk::settingsBlankSeconds(), kk::settingsSleepSeconds());
 
-    // Mount without formatting first: a failed mount must not wipe unsent
-    // reviews. The format choice is explicit on the storage prompt.
-    state().storage.gFsOk = LittleFS.begin(false);
-    if (!state().storage.gFsOk && littleFsPartitionErased()) {
-        // A never-used (erased) partition holds no reviews: a fresh install or
-        // the FLASH-03 table move. Format it without the "Storage unreadable"
-        // prompt, which is only for data that exists but cannot be read.
+    // LittleFS is mounted only for the one-time migration (STO-04), which reads
+    // the old /state files. Nothing else uses it, so a failed mount is logged and
+    // costs nothing. The state stores are on the card (STO-01).
+    const bool lfsMounted = LittleFS.begin(false);
+    if (!lfsMounted && littleFsPartitionErased()) {
+        // A never-used (erased) partition holds nothing to migrate: a fresh
+        // install or the FLASH-03 table move. Format it so the mount works.
         const uint32_t t0 = millis();
-        state().storage.gFsOk = LittleFS.begin(true);
+        const bool lfsFormatted = LittleFS.begin(true);
         Serial.printf("[kk] LittleFS was blank: formatted %s in %lu ms\n",
-                      state().storage.gFsOk ? "ok" : "FAILED",
+                      lfsFormatted ? "ok" : "FAILED",
                       static_cast<unsigned long>(millis() - t0));
+    } else if (!lfsMounted) {
+        Serial.println("[kk] LittleFS not mounted (no effect on the state stores)");
     }
+
+    state().storage.gSdOk = mountSd();
+    // gFsOk now means "state store ready": the card is mounted and
+    // /kanikey/state exists. Without it the stores stay off and the existing
+    // storage-not-OK handling applies (the no-card UX is STO-05).
+    state().storage.gFsOk = kk::stateFsReady();
     if (state().storage.gFsOk) {
         kk::outboxLoad(state().outbox.gOutbox);
         Serial.printf("[outbox] pending %u\n",
                       static_cast<unsigned>(kk::outboxPendingCount(state().outbox.gOutbox)));
     } else {
-        Serial.println("[kk] LittleFS mount failed");
-        state().storage.gFsFormatPrompt = true;
-        state().ui.gNoticeAction = NoticeAction::StorageFormat;
-        state().ui.gNoticeActive = true;
-        snprintf(state().ui.gNoticeLine, sizeof state().ui.gNoticeLine, "Pending reviews cannot be read.");
-        state().ui.gNoticeLine2[0] = 0;
+        Serial.println("[kk] state store not ready: no card or no /kanikey/state");
     }
-
-    state().storage.gSdOk = mountSd();
     // Register the speaker buffer-release callback before the first clip; the
     // player opens the account's audio cache lazily on the first hint/play.
     audioBegin();
@@ -1275,15 +1277,6 @@ void setup() {
 #endif
         }
         tgc::board::setBrightness(kk::settingsBrightness());
-    }
-    if (state().storage.gFsFormatPrompt) {
-        state().ui.gLastInputAt = millis();
-        state().display.gDirty = true;
-        Serial.println("[kk] waiting for the storage choice");
-        draw();
-        state().display.gDirty = false;
-        state().display.gLastDrawMs = millis();
-        return;  // no sync or review before the choice
     }
     state().ui.gLastInputAt = millis();
     state().display.gDirty = true;

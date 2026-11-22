@@ -1,6 +1,5 @@
 // Review outbox: queueing, sending, reconciling and the attention screen.
 #include <Arduino.h>
-#include <LittleFS.h>
 #include <SD.h>
 #include <SPI.h>
 #include <WiFi.h>
