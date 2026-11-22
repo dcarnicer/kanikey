@@ -327,6 +327,26 @@ bool journalForEach(JournalVisitor visitor, void* user) {
     return ok;
 }
 
+bool journalCheckFile(const uint8_t* header, size_t headerBytes, uint64_t fileBytes,
+                      uint32_t* records) {
+    if (!header || headerBytes != kJournalHeaderBytes || fileBytes < kJournalHeaderBytes) return false;
+    JournalHeader h;
+    if (!journalDecodeHeader(header, &h) || h.accountKey == 0) return false;
+    uint32_t count = 0;
+    if (h.version == kJournalFormatV1) {
+        // The same layout checks as migrateV1.
+        if (h.perBlock != kJournalRecordsPerBlock || h.blocks != kJournalBlocks) return false;
+        if (h.field16 >= kJournalMaxRecords || h.field20 > kJournalMaxRecords) return false;
+        count = h.field20;
+    } else if (h.version == kJournalFormatV2) {
+        count = journalRecordsInFile(fileBytes);
+    } else {
+        return false;
+    }
+    if (records) *records = count;
+    return true;
+}
+
 void journalClear() {
     fs::FS& fs = stateFs();
     if (fs.exists(kJournalPath)) fs.remove(kJournalPath);

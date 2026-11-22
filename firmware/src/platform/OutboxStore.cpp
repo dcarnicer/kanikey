@@ -33,20 +33,20 @@ uint32_t get32(const uint8_t* p) {
            (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
 }
 
-bool parse(const std::vector<uint8_t>& bytes, std::vector<OutboxItem>* out) {
-    if (bytes.size() < kHeaderBytes) return false;
-    if (std::memcmp(bytes.data(), "KKOB", 4) != 0) return false;
-    if (get16(bytes.data() + 4) != kVersion) return false;
-    const uint16_t count = get16(bytes.data() + 6);
+bool parse(const uint8_t* bytes, size_t size, std::vector<OutboxItem>* out) {
+    if (size < kHeaderBytes) return false;
+    if (std::memcmp(bytes, "KKOB", 4) != 0) return false;
+    if (get16(bytes + 4) != kVersion) return false;
+    const uint16_t count = get16(bytes + 6);
     if (count > kOutboxMax) return false;
-    if (bytes.size() != kHeaderBytes + static_cast<size_t>(count) * kRecordBytes) return false;
-    const uint32_t want = get32(bytes.data() + 8);
-    const uint32_t got = crc32(bytes.data() + kHeaderBytes, bytes.size() - kHeaderBytes);
+    if (size != kHeaderBytes + static_cast<size_t>(count) * kRecordBytes) return false;
+    const uint32_t want = get32(bytes + 8);
+    const uint32_t got = crc32(bytes + kHeaderBytes, size - kHeaderBytes);
     if (want != got) return false;
     out->clear();
     out->reserve(count);
     for (uint16_t i = 0; i < count; ++i) {
-        const uint8_t* p = bytes.data() + kHeaderBytes + static_cast<size_t>(i) * kRecordBytes;
+        const uint8_t* p = bytes + kHeaderBytes + static_cast<size_t>(i) * kRecordBytes;
         OutboxItem item;
         item.seq = get32(p);
         item.assignmentId = get32(p + 4);
@@ -73,14 +73,16 @@ bool outboxLoad(std::vector<OutboxItem>& items) {
     // file, then .bak.
     constexpr size_t kMaxBytes = kHeaderBytes + kOutboxMax * kRecordBytes;
     std::vector<uint8_t> bytes;
-    if (stateReadFile(kOutboxTmp, kHeaderBytes, kMaxBytes, &bytes) && parse(bytes, &items)) {
+    if (stateReadFile(kOutboxTmp, kHeaderBytes, kMaxBytes, &bytes) &&
+        parse(bytes.data(), bytes.size(), &items)) {
         Serial.println("[outbox] recovered from .tmp");
     } else {
         bytes.clear();
-        if (!stateReadFile(kOutboxPath, kHeaderBytes, kMaxBytes, &bytes) || !parse(bytes, &items)) {
+        if (!stateReadFile(kOutboxPath, kHeaderBytes, kMaxBytes, &bytes) ||
+            !parse(bytes.data(), bytes.size(), &items)) {
             bytes.clear();
             if (!stateReadFile(kOutboxBak, kHeaderBytes, kMaxBytes, &bytes) ||
-                !parse(bytes, &items)) {
+                !parse(bytes.data(), bytes.size(), &items)) {
                 items.clear();
                 return false;
             }
@@ -88,6 +90,13 @@ bool outboxLoad(std::vector<OutboxItem>& items) {
         }
     }
     Serial.printf("[outbox] loaded %u pending\n", static_cast<unsigned>(items.size()));
+    return true;
+}
+
+bool outboxCheckBytes(const uint8_t* data, size_t size, size_t* records) {
+    std::vector<OutboxItem> items;
+    if (!parse(data, size, &items)) return false;
+    if (records) *records = items.size();
     return true;
 }
 

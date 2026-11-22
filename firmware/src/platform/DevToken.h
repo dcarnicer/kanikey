@@ -37,4 +37,10 @@ bool credentialsWrongDevice();
 // absent or empty.
 bool devTokenReadNvsForMigration(String* token);
 
+// STO-04 migration only: writes /kanikey/credentials.json from the token and Wi-Fi
+// values read out of NVS, obfuscated with this device's key. Only for a card with
+// no credentials file yet; the caller checks that. Values that do not fit are
+// refused, not truncated. NVS is left as it is. False when the write fails.
+bool credentialsWriteFromNvs(const String& token, const String& ssid, const String& pass);
+
 }  // namespace kk

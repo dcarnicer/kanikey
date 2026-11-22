@@ -9,8 +9,6 @@
 #include <SPI.h>
 #include <WiFi.h>
 #include <esp_heap_caps.h>
-#include <esp_partition.h>
-#include <LittleFS.h>
 #include <esp_system.h>
 #include <time.h>
 
@@ -68,6 +66,7 @@
 #include "platform/GlyphPack.h"
 #include "platform/JournalStore.h"
 #include "platform/PracticeStore.h"
+#include "platform/StateMigration.h"
 #include "platform/SetupPortal.h"
 #include "platform/Sound.h"
 #include "platform/SpeakerPower.h"
@@ -1176,22 +1175,6 @@ bool answerFieldActive() {
     return false;
 }
 
-// FLASH-03: true when the LittleFS (`spiffs`) partition's first two 4 KB
-// blocks (where LittleFS keeps its superblock pair) are fully erased, i.e. the
-// partition was never formatted. Read in small chunks to keep the stack low.
-bool littleFsPartitionErased() {
-    const esp_partition_t* part = esp_partition_find_first(
-        ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, "spiffs");
-    if (!part || part->size < 8192) return false;
-    uint8_t buf[256];
-    for (uint32_t off = 0; off < 8192; off += sizeof buf) {
-        if (esp_partition_read(part, off, buf, sizeof buf) != ESP_OK) return false;
-        for (uint8_t b : buf)
-            if (b != 0xFF) return false;
-    }
-    return true;
-}
-
 }  // namespace
 
 void setup() {
@@ -1241,23 +1224,13 @@ void setup() {
                                                                          MALLOC_CAP_8BIT)));
     Serial.printf("[kk] keyboard: %s\n", tgc::board::hasKeyboard() ? "yes" : "no");
 
-    // LittleFS is mounted only for the one-time migration (STO-04), which reads
-    // the old /state files. Nothing else uses it, so a failed mount is logged and
-    // costs nothing. The state stores are on the card (STO-01).
-    const bool lfsMounted = LittleFS.begin(false);
-    if (!lfsMounted && littleFsPartitionErased()) {
-        // A never-used (erased) partition holds nothing to migrate: a fresh
-        // install or the FLASH-03 table move. Format it so the mount works.
-        const uint32_t t0 = millis();
-        const bool lfsFormatted = LittleFS.begin(true);
-        Serial.printf("[kk] LittleFS was blank: formatted %s in %lu ms\n",
-                      lfsFormatted ? "ok" : "FAILED",
-                      static_cast<unsigned long>(millis() - t0));
-    } else if (!lfsMounted) {
-        Serial.println("[kk] LittleFS not mounted (no effect on the state stores)");
-    }
-
     state().storage.gSdOk = mountSd();
+    // STO-04: the one-time migration runs on the first mount of the card, before
+    // the settings and the store loads read anything. It mounts LittleFS only for
+    // its own step and unmounts it again. A failed move shows its notice once.
+    kk::StateMigrationReport migration;
+    kk::stateMigrateOnMount(&migration);
+    if (migration.outboxFailed) outboxMigrateNotice();
     // STO-02: the settings are read once from /kanikey/settings.json now the card
     // is mounted; the brightness, timings and time zone apply from them.
     kk::settingsLoadFromCard();

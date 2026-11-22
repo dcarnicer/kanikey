@@ -47,6 +47,8 @@ void needsKeyboardNotice(const char* line);
 void noCardNotice(const char* line);
 void cardRemovedNotice();
 void cardLowBatteryNotice();
+// STO-04: the one-time move of the LittleFS outbox failed; it is kept for the next mount.
+void outboxMigrateNotice();
 
 void localHm(uint32_t epoch, char* out, size_t n);
 void localDate(uint32_t epoch, char* out, size_t n);

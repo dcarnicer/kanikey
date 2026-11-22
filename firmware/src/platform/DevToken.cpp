@@ -122,22 +122,27 @@ bool writeFile(const CredCache* c) {
     return stateReplace(kCredentialsTmp, kCredentialsPath, kCredentialsBak);
 }
 
+// Reads the device key (the eFuse MAC) once. False when the MAC is unavailable.
+bool ensureKey(CredCache* c) {
+    if (c->keyReady) return true;
+    uint8_t mac[kObfKeyBytes] = {};
+    if (esp_efuse_mac_get_default(mac) != ESP_OK) {
+        Serial.println("[creds] device key unavailable: credentials not used");
+        return false;
+    }
+    std::memcpy(c->key, mac, sizeof mac);
+    std::memset(mac, 0, sizeof mac);
+    c->keyReady = true;
+    return true;
+}
+
 // Reads the card file into the cache once. False when there is no card or no
 // device key; nothing is cached then, so a later call tries again.
 bool ensureLoaded(CredCache* c) {
     if (!c) return false;
     if (c->loaded) return true;
     if (!stateFsReady()) return false;
-    if (!c->keyReady) {
-        uint8_t mac[kObfKeyBytes] = {};
-        if (esp_efuse_mac_get_default(mac) != ESP_OK) {
-            Serial.println("[creds] device key unavailable: credentials not used");
-            return false;
-        }
-        std::memcpy(c->key, mac, sizeof mac);
-        std::memset(mac, 0, sizeof mac);
-        c->keyReady = true;
-    }
+    if (!ensureKey(c)) return false;
 
     CredentialsContent content;
     const CredentialsFileState st = readCandidates(c, &content);
@@ -228,6 +233,27 @@ bool credentialsSaveWifi(const String& ssid, const String& pass) {
 bool credentialsWrongDevice() {
     CredCache* c = cache();
     return ensureLoaded(c) && c->wrongDevice;
+}
+
+bool credentialsWriteFromNvs(const String& token, const String& ssid, const String& pass) {
+    CredCache* c = cache();
+    // Values longer than the file holds are refused, never truncated: a copy is
+    // only made whole. NVS keeps the original.
+    if (!c || token.length() > kObfPlainMax || ssid.length() > kCredentialsSsidMax ||
+        pass.length() > kCredentialsPasswordMax)
+        return false;
+    if (!stateFsReady() || !ensureKey(c)) return false;
+    CredCache next;
+    std::memcpy(next.key, c->key, sizeof next.key);
+    next.keyReady = true;
+    next.loaded = true;
+    std::snprintf(next.token, sizeof next.token, "%s", token.c_str());
+    std::snprintf(next.ssid, sizeof next.ssid, "%s", ssid.c_str());
+    std::snprintf(next.password, sizeof next.password, "%s", pass.c_str());
+    const bool ok = writeFile(&next);
+    // Either way the RAM copy is dropped: the next read comes from the card.
+    invalidate(c);
+    return ok;
 }
 
 bool devTokenReadNvsForMigration(String* token) {

@@ -31,4 +31,12 @@ bool journalForEach(JournalVisitor visitor, void* user);
 
 void journalClear();
 
+// STO-04: the journal format check from the file's first 32 bytes and its size,
+// without reading the records (a journal can be 64 KB). A v2 file is valid with
+// any record count (a torn tail is repaired by the next append). A v1 file must
+// have the v1 layout that migrateV1 reads. `records` receives the record count
+// when it is not null.
+bool journalCheckFile(const uint8_t* header, size_t headerBytes, uint64_t fileBytes,
+                      uint32_t* records);
+
 }  // namespace kk

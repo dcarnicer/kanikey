@@ -578,49 +578,91 @@ users and no migration. A device that moves loses its old LittleFS state, which
 holds the unsent outbox, the streak journal, the practice stats and the cache.
 Sync first if you need the outbox.
 
-Erase only the new LittleFS region, then flash. `esptool` is the one from the
-PlatformIO install (`pio` runs it for you during upload). Use the device's
-port in place of `/dev/cu.usbmodemXXXX`.
+Do not erase the LittleFS region on a device that still holds state. Since
+STO-04 the first mount of the card reads that region once (§7.4). Erasing it
+first throws the unsent outbox, the journal, the practice stats and the cache
+away. The erase below is only for a device with nothing in LittleFS to keep.
+The image does not need it: a blank LittleFS is skipped, not formatted.
 
 ```sh
-# 1. erase the new LittleFS region only (0x610000 + 0x1F0000 = 0x800000)
+# optional, only for a device with nothing to keep (0x610000 + 0x1F0000 = 0x800000)
 ~/.platformio/penv/bin/python ~/.platformio/packages/tool-esptoolpy/esptool.py \
   --chip esp32s3 --port /dev/cu.usbmodemXXXX erase_region 0x610000 0x1F0000
 
-# 2. flash the image, the table, the boot loader and boot_app0 (cwd: firmware/)
+# flash the image, the table, the boot loader and boot_app0 (cwd: firmware/)
 pio run -e cardputer-adv -t upload --upload-port /dev/cu.usbmodemXXXX
 ```
 
-Use `-e cardputer-adv-dev` in step 2 for the development image. The upload
-writes the bootloader, the table at 0x8000, `boot_app0` at 0xE000 (it selects
-`app0`) and the app at 0x10000. It does not erase NVS (0x9000). KaniKey reads
-the token and Wi-Fi from the card (§10.1), so they survive a reflash with the
-card in; until the STO-04 migration ships, a device that upgrades from an NVS
-build asks for the token and Wi-Fi once more.
+Use `-e cardputer-adv-dev` for the development image. The upload writes the
+bootloader, the table at 0x8000, `boot_app0` at 0xE000 (it selects `app0`) and
+the app at 0x10000. It does not erase NVS (0x9000). The token and Wi-Fi are
+copied from NVS to the card on the first card mount (§7.4).
 
-With step 1 done, the LittleFS region is erased, and the first boot formats it
-by itself (`[kk] LittleFS was blank: formatted ok in … ms` on the serial log):
-an erased partition cannot hold pending reviews. The cache is empty until the
-next sync, and the local journal and practice stats start empty. A brand-new
-device behaves the same way.
+If LittleFS holds bytes that are not a LittleFS image, the image logs
+`[sto] LittleFS not mounted: internal state not moved`, moves nothing and
+continues. It never formats the partition and never shows a prompt for it.
 
-If you skip step 1, the region still holds bytes from the old table, which are
-not a LittleFS superblock, so the first boot shows the storage prompt:
-
-```
-STORAGE
-Storage unreadable
-Pending reviews cannot be read.
-Enter: format  Esc: continue
-```
-
-`Enter` formats the LittleFS (1.94 MiB); `Esc` keeps running without storage
-(no outbox and no cache). The prompt is kept for data that exists but cannot be
-read, so a failed mount never wipes unsent reviews without asking.
+An erased or never-written LittleFS is skipped (`[sto] LittleFS blank`). The
+outbox, the journal, the practice stats and the cache start empty, as on a new
+device.
 
 **A brand-new device** needs no erase. `pio run -e cardputer-adv -t upload
 --upload-port /dev/cu.usbmodemXXXX` alone writes the bootloader, the table,
-`boot_app0` and the app, and the blank LittleFS formats on first boot.
+`boot_app0` and the app.
+
+### 7.4 Upgrading to the card-state image (STO-04)
+
+The image keeps all working data on the microSD card (`/kanikey/`, §10.1). A
+device that runs an older image has some of it in LittleFS (the unsent outbox,
+the journal, the practice stats, the cache) and some in NVS (the token, the
+Wi-Fi network, the settings). The first card mount of the new image moves or
+copies them, before anything loads. Nothing is lost on the first boot.
+
+1. **Put the card in** before the first boot of the new image. Over-the-air
+   (§7.1) or USB (§7.3) both work. The migration needs the card: without it,
+   nothing moves, and the device shows `No SD card` until the card is in.
+2. **Read the serial log** (`pio device monitor -b 115200`) or check that the
+   device still shows its reviews. A successful run logs one line per item:
+
+   ```
+   [sto] migrated outbox: 12 records
+   [sto] migrated journal: 340 records
+   [sto] migrated settings: copied from NVS
+   [sto] migrated credentials: token and Wi-Fi network copied from NVS
+   ```
+
+   An item the card already had is logged as `card file kept`. The token and
+   the password are never logged.
+3. **Reboot.** Nothing migrates again: every item now has its card file.
+
+What the image does with each item:
+
+- **Outbox, cache, journal, critical list, practice stats** move. Each is copied
+  to the card through a `.tmp`, verified, and only then deleted from LittleFS.
+  Afterwards the card is the only copy.
+- **Settings and token and Wi-Fi** are copied. NVS keeps its values, so an older
+  image can still boot configured after a downgrade. Once the card has the file
+  the NVS values are not used.
+- **A card that already has a file keeps it.** The LittleFS copy of that item is
+  left alone and nothing is merged.
+
+Failures:
+
+- **`Could not move pending reviews to the card.`** The outbox could not be
+  copied or verified. The LittleFS copy stays, and the device tries again on the
+  next card mount. Do not erase LittleFS, and do not flash a new table, until
+  that move succeeds. Check the card (copy it to a computer) and retry.
+- **No card at the first boot.** Nothing moves, and nothing is erased. The
+  migration runs when the card is mounted (Home, Enter to retry, or the card
+  insert path).
+
+The marker `/kanikey/state/migrated.txt` records the date (when the clock is set),
+the firmware version and the items moved. Nothing reads it; it is for the
+person who asks what happened.
+
+After the migration the card holds everything. A backup is a copy of
+`/kanikey`. Moving the card to another device means setting up the token and
+Wi-Fi again (§10.1).
 
 `esptool` arguments: `erase_region <address> <size>` in esptool 4.9.0
 (`~/.platformio/packages/tool-esptoolpy`). The same arguments work with
@@ -693,7 +735,7 @@ The token, cache and outbox are not affected by a Wi-Fi change.
 | `Outbox: N pending` | Reviews are queued and not sent yet | They will send on the next sync; press `S` when Wi-Fi is back |
 | `Outbox: N need attention` / `HTTP 422` / `HTTP 409` / `gave up` | A review was rejected or could not be sent | Open `O`, read the reason, then discard it if it is no longer useful. Discarding does not change WaniKani |
 | `Outbox full` | All 128 outbox slots are used | Sync to flush, or dismiss rejected/stuck items in `O` |
-| `Storage unreadable` | The internal storage for the cache/outbox cannot be read | `Enter` formats it, which loses pending reviews and the cache; `Esc` continues without storage (no outbox or cache) |
+| `[sto] LittleFS not mounted` in the serial log | The old LittleFS partition cannot be mounted, so the migration (§7.4) has nothing to read | Nothing is formatted or erased. The old state stays in that partition, unread, and the card holds everything written since. A blank partition is skipped with `[sto] LittleFS blank` |
 | Firmware check fails | No Wi-Fi/TLS, no release is available, or the device is still on v0.1.0 | Check the network and try **Check now** again; if this is a v0.1.0 device, use the USB flash in §7.2. The current image is unchanged |
 | The screen is black | The device blanked or deep-slept to save power | Press a key. The first press only wakes the screen |
 | Low-battery prompt | The battery is below 20% | Charge it, or connect USB power |

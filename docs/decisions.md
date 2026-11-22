@@ -1536,8 +1536,9 @@ can also be read and edited on a computer.
   `settingsReadNvsForMigration()`, a read-only function for the STO-04 copy.
   Normal operation never reads or writes NVS for settings.
 
-**Implications:** until STO-04 ships, a device that updates from an NVS build
-starts with the defaults. The old values stay in NVS for the migration. The
+**Implications:** a device that updates from an NVS build starts with the
+defaults until its first card mount. Then STO-04 copies the NVS values to the
+card (see the 2026-11-22 STO-04 entry). The old values stay in NVS. The
 settings are read once per boot. A card mounted after boot is not read until
 the remount path calls `settingsLoadFromCard()` (STO-05). The setup portal's
 time zone save fails without a card (STO-03 handles it).
@@ -1576,6 +1577,71 @@ as protected against someone who has the card.
   card is needed.
 - Secrets never reach a log line or the screen.
 
-**Implications:** until STO-04 ships, a device that updates from an NVS build
-asks for the token and Wi-Fi again. The old NVS values are not erased. The
-Wi-Fi password is kept in RAM for the session, as the token already was.
+**Implications:** a device that updates from an NVS build does not ask for the
+token and Wi-Fi again: the first card mount copies them from NVS to the card
+(STO-04, see its entry). The old NVS values are not erased. The Wi-Fi password
+is kept in RAM for the session, as the token already was.
+
+---
+
+## 2026-11-22 — STO-04: one-time migration from LittleFS and NVS
+
+**Decision:** on the first mount of a card, the device copies what the card
+does not have yet, before anything loads. The order is: `mountSd()`, then
+`stateMigrateOnMount()` (`platform/StateMigration`), then `settingsLoadFromCard()`,
+then the store loads. `remountCard()` runs the same migration on the transition
+to mounted, before its settings reload and its outbox decision. A second run
+does nothing.
+
+- **State files move.** The outbox, the Home snapshot, the journal, the critical
+  list and the practice pool are copied from LittleFS to the card through their
+  `.tmp`, verified (byte-compared, then checked with the store's own format
+  check), installed with `stateReplace`, and only then are the LittleFS `main`,
+  `.tmp` and `.bak` deleted. The source copy is chosen in the store's recovery
+  order: `.tmp`, then main, then `.bak`. The journal uses main first, as STO-01
+  decided. Moving, not copying, keeps a stale outbox from being imported into a
+  second card and sending reviews twice.
+- **Settings and credentials are copied.** When `/kanikey/settings.json` or
+  `/kanikey/credentials.json` is missing and NVS holds a value, the file is
+  written from NVS (the token and the Wi-Fi network are obfuscated with the
+  device key, as STO-03 does). NVS is left as it is (S6).
+- **The card wins.** A card that already has a file is kept. The internal copy
+  is logged and left alone. Nothing is merged.
+- **Decision table.** `wk/MigrationPlan` maps (card has the file, internal copy
+  exists, internal copy valid) to skip, move or keep-and-warn, and (card has the
+  file, NVS has values) to skip or copy. It is tested natively.
+- **LittleFS is mounted only for this step**, and only when a state store lacks
+  its card file and the partition is not blank. It is mounted without
+  formatting and unmounted (`LittleFS.end()`) before the step returns. The
+  boot-time format of a blank partition is removed: nothing writes LittleFS any
+  more. A failed mount skips the state files; the settings and credentials copy
+  still runs.
+- **A failed outbox move** keeps the LittleFS copy, logs the failure, and shows
+  `Could not move pending reviews / to the card.` once. The next card mount
+  tries again.
+- **Marker.** `/kanikey/state/migrated.txt` holds the date (when the clock is
+  set), the firmware version and what was moved. Nothing reads it.
+
+**Why:** the owner asked that no device lose its unsent reviews, journal or
+settings on the first boot of the new image (`docs/spec/13-sd-storage.md`,
+S5 and S6). Copying the state files would leave two outboxes that could both
+be sent, so the state files move.
+
+**Rules:**
+- The migration never formats the card or LittleFS. A card that is not ready
+  (no `/kanikey/state`) is not touched.
+- The notice is the only UI of the migration. Nothing else is shown.
+- No token or password is logged. The log names the items only.
+- A remount that moved the outbox merges the RAM reviews onto the moved records
+  before the RAM outbox is saved. Saving the RAM outbox alone would delete the
+  moved records from the card.
+- The NVS values are used only while the card file is missing. Deleting `settings.json` or `credentials.json` on the card brings the
+  NVS values back on the next mount. That is the design; it is not a merge.
+
+**Implications:** the LittleFS partition is still in the table (S5). Its data
+is read once per device and is then gone from the partition; STO-07 may reclaim
+the space after one release. A device that boots without a card keeps its
+LittleFS state until the card is mounted. A device whose outbox move failed
+does not send those reviews until the next successful mount. The notes that
+said "until STO-04 ships" in the STO-02 and STO-03 entries are now resolved.
+
