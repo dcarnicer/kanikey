@@ -4,12 +4,18 @@
 // use temp + stateReplace with a .bak copy (see platform/StateFs.h).
 #include <FS.h>
 
+#include <cstddef>
+#include <cstdint>
+
 #include "wk/Cache.h"
 
 namespace kk {
 
 bool cacheLoadSnapshot(CacheSnapshot* out);
 bool cacheSaveSnapshot(const CacheSnapshot& snapshot);
+// STO-04: the snapshot format check on a whole file image (decodeCacheSnapshot).
+// `assignments` receives the assignment count when it is not null.
+bool cacheCheckSnapshotBytes(const uint8_t* data, size_t size, size_t* assignments);
 void cacheClearSnapshot();
 
 bool cacheLoadSubjects(fs::FS& sd, SubjectCache* out);

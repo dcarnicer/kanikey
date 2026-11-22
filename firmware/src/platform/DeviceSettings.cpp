@@ -102,8 +102,7 @@ bool cardWritable(const SettingsState& s) {
 // cut leaves either the old file or the complete new one.
 // The serialize buffer is taken from the heap for each save and freed on return,
 // so it costs no static RAM (saves are rare).
-bool writeCardFile(const SettingsState& s) {
-    const TimeZoneText* text = zoneText();
+bool writeDocument(const SettingsCache& cache, const char* rule, const char* name) {
     std::unique_ptr<char, void (*)(void*)> buf(
         static_cast<char*>(heap_caps_malloc(kSettingsFileBufferSize,
                                             MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
@@ -112,8 +111,7 @@ bool writeCardFile(const SettingsState& s) {
         Serial.println("[settings] no heap for the settings file: nothing saved");
         return false;
     }
-    const size_t n = settingsFileWrite(s.cache, text ? text->rule : "", text ? text->name : "",
-                                       buf.get(), kSettingsFileBufferSize);
+    const size_t n = settingsFileWrite(cache, rule, name, buf.get(), kSettingsFileBufferSize);
     if (n == 0) return false;
     // "w" truncates a tmp left by a cut save; the file is closed before the install.
     File f = stateFs().open(kSettingsTmp, "w");
@@ -125,6 +123,11 @@ bool writeCardFile(const SettingsState& s) {
         return false;
     }
     return stateReplace(kSettingsTmp, kSettingsPath, kSettingsBak);
+}
+
+bool writeCardFile(const SettingsState& s) {
+    const TimeZoneText* text = zoneText();
+    return writeDocument(s.cache, text ? text->rule : "", text ? text->name : "");
 }
 
 // Reads one candidate. Missing: no file. Malformed: unreadable, too large or
@@ -291,6 +294,35 @@ bool settingsResetAll() {
     if (writeCardFile(s)) return true;
     s.cache = before;
     return false;
+}
+
+bool settingsNvsHasValues() {
+    Preferences p;
+    if (!p.begin(kNs, true)) return false;
+    bool any = p.isKey(kKeyRule) || p.isKey(kKeyName) || p.isKey("order");
+    size_t count = 0;
+    const SettingDef* all = settingsAll(&count);
+    for (size_t i = 0; !any && i < count; ++i)
+        if (all[i].nvsKey && all[i].nvsKey[0] && p.isKey(all[i].nvsKey)) any = true;
+    p.end();
+    return any;
+}
+
+bool settingsWriteCardFileFrom(const SettingsCache& cache, const String& rule, const String& name) {
+    if (!stateFsReady() || !stateEnsureDirs()) return false;
+    // An NVS rule that is not a valid POSIX rule is dropped: the default applies.
+    const char* ruleText = settingsFileValidRule(rule.c_str(), rule.length()) ? rule.c_str() : "";
+    const String clean = name.length() > kTimeZoneNameMax ? name.substring(0, kTimeZoneNameMax) : name;
+    if (!writeDocument(cache, ruleText, clean.c_str())) return false;
+    // Read the new file back: a copy that does not parse is removed, so the next
+    // boot retries it from NVS instead of setting the file aside.
+    SettingsCache check;
+    SettingsFileZone zone;
+    if (readCandidate(kSettingsPath, &check, &zone) != SettingsFileState::Ok) {
+        stateFs().remove(kSettingsPath);
+        return false;
+    }
+    return true;
 }
 
 bool settingsReadNvsForMigration(SettingsCache* out, String* tzRule, String* tzName) {

@@ -453,6 +453,11 @@ void drawNotice() {
             title = "Battery low";
             hint = pickHint("Any key: continue", "any button: continue");
             break;
+        case NoticeAction::OutboxMigrate:
+            header = "SD CARD";
+            title = "Move failed";
+            hint = pickHint("Any key: continue", "any button: continue");
+            break;
         case NoticeAction::NeedsKeyboard:
             // Only a two-button board raises it; the Cardputer image drops it.
             if (!tgc::board::buttonsOnly()) return;
@@ -526,12 +531,18 @@ void cardLowBatteryNotice() {
                       "Insert the card to save them.");
 }
 
+void outboxMigrateNotice() {
+    dismissOnlyNotice(NoticeAction::OutboxMigrate, "Could not move pending reviews",
+                      "to the card.");
+}
+
 bool dismissOnlyNoticeShown() {
     switch (state().ui.gNoticeAction) {
         case NoticeAction::NeedsKeyboard:
         case NoticeAction::NoCard:
         case NoticeAction::CardRemoved:
         case NoticeAction::CardLowBattery:
+        case NoticeAction::OutboxMigrate:
             return true;
         default:
             return false;

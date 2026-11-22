@@ -36,6 +36,18 @@ bool practicePoolLoad(uint32_t accountKey, std::vector<Assignment>* out) {
     return false;
 }
 
+bool practicePoolCheckBytes(const uint8_t* data, size_t size, size_t* assignments) {
+    if (!data || size < 12) return false;
+    const uint32_t account = static_cast<uint32_t>(data[8]) | (static_cast<uint32_t>(data[9]) << 8) |
+                             (static_cast<uint32_t>(data[10]) << 16) |
+                             (static_cast<uint32_t>(data[11]) << 24);
+    if (account == 0) return false;
+    std::vector<Assignment> decoded;
+    if (!decodePracticePool(data, size, account, &decoded)) return false;
+    if (assignments) *assignments = decoded.size();
+    return true;
+}
+
 bool practicePoolSave(uint32_t accountKey, const std::vector<Assignment>& assignments) {
     std::vector<uint8_t> bytes;
     if (!encodePracticePool(assignments, accountKey, nowSeconds(), &bytes)) return false;

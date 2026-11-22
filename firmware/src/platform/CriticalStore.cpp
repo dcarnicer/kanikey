@@ -35,6 +35,20 @@ bool criticalLoad(uint32_t accountKey, std::vector<CriticalItem>* out) {
     return false;
 }
 
+bool criticalCheckBytes(const uint8_t* data, size_t size, size_t* items) {
+    // The account is read from the header; decodeCriticalList checks it against
+    // the same value, so this only runs the store's own CRC and layout checks.
+    if (!data || size < 12) return false;
+    const uint32_t account = static_cast<uint32_t>(data[8]) | (static_cast<uint32_t>(data[9]) << 8) |
+                             (static_cast<uint32_t>(data[10]) << 16) |
+                             (static_cast<uint32_t>(data[11]) << 24);
+    if (account == 0) return false;
+    std::vector<CriticalItem> decoded;
+    if (!decodeCriticalList(data, size, account, &decoded)) return false;
+    if (items) *items = decoded.size();
+    return true;
+}
+
 bool criticalSave(uint32_t accountKey, const std::vector<CriticalItem>& items) {
     std::vector<uint8_t> bytes;
     if (!encodeCriticalList(items, accountKey, nowSeconds(), &bytes)) return false;

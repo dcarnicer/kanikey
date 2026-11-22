@@ -3,6 +3,8 @@
 #include <Arduino.h>
 
 #include <cstring>
+#include <memory>
+#include <new>
 
 #include "platform/StateFs.h"
 
@@ -113,6 +115,14 @@ bool cacheLoadSnapshot(CacheSnapshot* out) {
         return true;
     }
     return false;
+}
+
+bool cacheCheckSnapshotBytes(const uint8_t* data, size_t size, size_t* assignments) {
+    // Heap, not stack: a snapshot holds its summary and assignment vectors.
+    std::unique_ptr<CacheSnapshot> snapshot(new (std::nothrow) CacheSnapshot());
+    if (!snapshot || !decodeCacheSnapshot(data, size, snapshot.get())) return false;
+    if (assignments) *assignments = snapshot->assignments.size();
+    return true;
 }
 
 bool cacheSaveSnapshot(const CacheSnapshot& snapshot) {

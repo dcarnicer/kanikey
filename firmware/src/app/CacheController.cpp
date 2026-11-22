@@ -56,6 +56,7 @@
 #include "platform/PracticeStore.h"
 #include "platform/SetupPortal.h"
 #include "platform/StateFs.h"
+#include "platform/StateMigration.h"
 #include "platform/SubjectCatalog.h"
 #include "platform/WkClient.h"
 #include "platform/WkLessons.h"
@@ -467,12 +468,17 @@ bool mountSd() {
 }
 
 bool remountCard() {
+    kk::StateMigrationReport migration;
     if (!state().storage.gSdOk) {
         state().storage.gSdOk = mountSd();
         if (state().storage.gSdOk) {
             // The packs were closed when the card was lost (storageRecheckAfterWriteFailure).
             // Open them as boot does, without the CRC pass; an explicit check still runs.
             openGlyphPacks(false);
+            // STO-04: the migration runs on the transition to mounted, before the
+            // settings reload and the outbox decision below, as at boot.
+            kk::stateMigrateOnMount(&migration);
+            if (migration.outboxFailed) outboxMigrateNotice();
             // STO-02: without the card the settings ran on defaults. Read them from
             // /kanikey/settings.json and apply the brightness and time zone, as boot does.
             kk::settingsLoadFromCard();
@@ -482,6 +488,16 @@ bool remountCard() {
     }
     state().storage.gFsOk = kk::stateFsReady();
     if (state().storage.gFsOk) {
+        if (migration.outboxMoved && !state().outbox.gOutbox.empty()) {
+            // The LittleFS outbox is on the card now, and these RAM reviews were
+            // made without it. Keep both: the moved records first, then the RAM
+            // ones. Saving the RAM outbox alone would delete the moved records.
+            std::vector<kk::OutboxItem> merged;
+            kk::outboxLoad(merged);  // empty on failure; the RAM items are kept below
+            merged.insert(merged.end(), state().outbox.gOutbox.begin(), state().outbox.gOutbox.end());
+            state().outbox.gOutbox = std::move(merged);
+            state().storage.gOutboxUnsaved = true;
+        }
         const kk::RemountAction action = kk::remountAction(
             true, state().outbox.gOutbox.empty(), state().storage.gOutboxUnsaved);
         if (action == kk::RemountAction::SaveRam) {

@@ -86,6 +86,14 @@ bool settingsResetAll();
 // (legacy `order` mapping included) and its time zone. Normal operation never
 // calls it. False when the namespace cannot be opened.
 bool settingsReadNvsForMigration(SettingsCache* out, String* tzRule, String* tzName);
+// STO-04 only: true when the old NVS namespace holds a registry key, the legacy
+// `order` key or a time zone. Read-only.
+bool settingsNvsHasValues();
+// STO-04 only: writes /kanikey/settings.json from values read out of NVS, for a
+// card that has no settings file yet. Does not touch RAM (the caller loads the
+// file afterwards). False without a writable card or when the file does not
+// read back.
+bool settingsWriteCardFileFrom(const SettingsCache& cache, const String& rule, const String& name);
 
 // Sync preferences (SPEED-02, SPEED-04). The auto-sync mode is stored as its
 // meaning: 0 Off, 1 Quick, 2 Full. The full interval is stored in seconds and

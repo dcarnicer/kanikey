@@ -351,6 +351,7 @@ enum class NoticeAction : uint8_t {
     NoCard,         // STO-05: reviews or lessons need the card to start
     CardRemoved,    // STO-05: the card went away mid-session; reviews stay in RAM
     CardLowBattery, // STO-05: low battery with reviews held in RAM only
+    OutboxMigrate,  // STO-04: the LittleFS outbox could not be moved to the card; kept
 };
 
 struct LogLine {

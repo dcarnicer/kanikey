@@ -4251,6 +4251,7 @@ void run_sto_tests();
 void run_sto02_tests();
 void run_sto05_tests();
 void run_sto03_tests();
+void run_sto04_tests();
 
 // ---------------------------------------------------------------- reminder (REM-02)
 
@@ -4827,5 +4828,6 @@ int main(int, char**) {
     run_sto02_tests();
     run_sto05_tests();
     run_sto03_tests();
+    run_sto04_tests();
     return UNITY_END();
 }

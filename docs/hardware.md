@@ -958,6 +958,45 @@ device yet. Tick each item with the serial line and the result.
 - [ ] A failed write with the card still present keeps the outbox unsaved
       (`[sd] write failed; card still present`), and the next review saves it.
 
+## STO-04 hardware checks (pending)
+
+Host build: review (native tests `run_sto04_tests`, 16 cases; the move and copy
+code runs only on the device). Not run on the device yet. Tick each item with
+the serial line and the result. Keep the card in for every step unless a step
+says otherwise.
+
+- [ ] Before flashing: on the current main image, create outbox records (answer
+      reviews with Wi-Fi off), change two settings (brightness, dim) and set up
+      the token and Wi-Fi. Record the pending count on Home.
+- [ ] Flash this image (dev, then release) with the card in. The log shows
+      `[sto] migrated outbox: N records`, `[sto] migrated journal: N records`,
+      the cache, critical and practice lines that apply, `[sto] migrated settings:
+      copied from NVS` and `[sto] migrated credentials: token and Wi-Fi network
+      copied from NVS`. The Home pending count is unchanged. The settings are the
+      ones changed before the flash. The token is not shown in the log.
+- [ ] `fs` on the card: `/kanikey/state` holds the five `.bin` files,
+      `/kanikey/settings.json`, `/kanikey/credentials.json` and
+      `/kanikey/state/migrated.txt` (date, firmware, the items moved). The
+      LittleFS partition holds no `/state` files (`fs` shows no `/state`).
+- [ ] Reboot: no `[sto] migrated` line appears, only `card file kept` or
+      `NVS values left alone`. The outbox, journal and settings are unchanged.
+- [ ] Flash Tangocho (or `erase_flash`), then this image again with the card in:
+      the card files alone bring back the outbox, journal, settings, token and
+      Wi-Fi. No `[sto] migrated` line for the card files.
+- [ ] Boot without a card on a device that still has LittleFS state: nothing is
+      moved or erased and Home shows `No SD card`. Insert the card and press
+      `Enter` on Home: the migration logs its lines before the outbox loads, and
+      the pending count matches the card-less run.
+- [ ] A failed outbox move (for example the card full, or a read error forced
+      in a dev build): the notice `Could not move pending reviews / to the card.`
+      shows once, the LittleFS outbox is kept, and the next mount tries again.
+- [ ] A USB flash with `erase_region` on the LittleFS region before the image:
+      nothing is formatted, the log shows `[sto] LittleFS blank` (or `not
+      mounted`), and no storage prompt appears.
+- [ ] Measure the save time of the migrated outbox and the boot time added by
+      the migration (`[sto]` lines against the `[kk] boot` timestamps); record
+      the heap line `[kk] internal heap` before and after.
+
 ## Round 2 hardware checks
 
 Round-2 tasks use the same device tools as the v1 passes. Record each check
