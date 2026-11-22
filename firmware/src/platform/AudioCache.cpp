@@ -7,9 +7,11 @@
 #include <algorithm>
 #include <cstring>
 #include <ctime>
+#include <new>
 
 #include "Version.h"
 #include "platform/RootCerts.h"
+#include "wk/AudioKeepAlive.h"
 #include "wk/Crc32.h"
 
 namespace kk {
@@ -30,6 +32,20 @@ struct AudioState {
 
 AudioState gAudio;
 bool gCreatedPending = false;  // set by a fresh cache, read once by audioCacheTakeCreated()
+
+// MEM-30: the connection kept open for one inline drain. `client` is heap-allocated
+// only while a burst is open and freed when the outermost burst ends.
+struct BurstState {
+    uint32_t depth = 0;
+    WiFiClientSecure* client = nullptr;
+    char host[96] = {};      // host of the open connection
+    bool keepAlive = false;  // the last clip left the connection reusable
+    uint32_t clips = 0;
+    uint32_t handshakes = 0;
+    uint32_t reconnects = 0;
+    uint32_t reuses = 0;
+};
+BurstState gBurst;
 
 uint32_t nowSeconds() {
     const uint32_t now = static_cast<uint32_t>(time(nullptr));
@@ -125,6 +141,20 @@ bool parseHttpsUrl(const String& url, String* host, String* path) {
     return host->length() > 0 && path->length() > 1;
 }
 
+// Closes the socket and keeps the fd sentinel, as platform/WkClient closeClient().
+void closeSocket(WiFiClientSecure& client) {
+    client.stop();
+    client.socket();  // sets sslclient->socket = -1
+}
+
+// Ends the burst's connection and forgets its host. The client object stays
+// allocated until the burst ends.
+void dropBurstConnection() {
+    if (gBurst.client) closeSocket(*gBurst.client);
+    gBurst.keepAlive = false;
+    gBurst.host[0] = '\0';
+}
+
 bool downloadClip(fs::FS& sd, const AudioEntry& entry, const String& url, uint32_t handshakeSec,
                   uint8_t* chunk, size_t chunkBytes, String* error) {
     String host;
@@ -139,87 +169,189 @@ bool downloadClip(fs::FS& sd, const AudioEntry& entry, const String& url, uint32
     snprintf(tmpPath, sizeof tmpPath, "%s.tmp", finalPath);
     if (sd.exists(tmpPath)) sd.remove(tmpPath);
 
-    WiFiClientSecure client;
-    client.setCACert(tgc::kRootCaPem);
-    client.setHandshakeTimeout(handshakeSec);
-    if (!client.connect(host.c_str(), 443)) {
-        if (error) *error = "audio connect";
-        return false;
+    // MEM-30: inside a burst the clip uses the burst's client; outside, a stack
+    // client that is closed after the clip, as before. If the burst client cannot
+    // be allocated, the clip falls back to the stack client.
+    const bool inBurst = gBurst.depth > 0;
+    WiFiClientSecure local;
+    WiFiClientSecure* client = &local;
+    if (inBurst) {
+        if (!gBurst.client) gBurst.client = new (std::nothrow) WiFiClientSecure();
+        if (gBurst.client) client = gBurst.client;
     }
-    client.print("GET ");
-    client.print(path);
-    client.print(" HTTP/1.0\r\nHost: ");
-    client.print(host);
-    client.print("\r\nUser-Agent: KaniKey/");
-    client.print(kk::kFirmwareVersion);
-    client.print(" (unofficial WaniKani client)\r\nConnection: close\r\n\r\n");
+    bool keep = inBurst && client != &local;
+    if (keep && host.length() >= sizeof gBurst.host) keep = false;
+    if (inBurst) ++gBurst.clips;
 
-    String status = client.readStringUntil('\n');
-    status.trim();
-    if (!status.startsWith("HTTP/")) {
-        client.stop();
-        if (error) *error = "audio status";
-        return false;
-    }
-    const int code = status.substring(status.indexOf(' ') + 1, status.indexOf(' ') + 4).toInt();
-    size_t contentLength = 0;
-    while (client.connected() || client.available()) {
-        String line = client.readStringUntil('\n');
-        if (line == "\r" || line.isEmpty()) break;
-        String lower = line;
-        lower.toLowerCase();
-        if (lower.startsWith("content-length:"))
-            contentLength = static_cast<size_t>(lower.substring(15).toInt());
-    }
-    if (code != 200 || contentLength == 0 || contentLength > kMaxClipBytes) {
-        client.stop();
-        if (error) *error = "audio HTTP " + String(code);
-        return false;
-    }
-    File file = sd.open(tmpPath, "w");
-    if (!file) {
-        client.stop();
-        if (error) *error = "audio SD write";
-        return false;
-    }
-    size_t total = 0;
-    uint32_t lastData = millis();
-    bool ok = true;
-    while (total < contentLength) {
-        const int avail = client.available();
-        if (avail > 0) {
-            const size_t want = std::min<size_t>(chunkBytes, contentLength - total);
-            const int n = client.read(chunk, want);
-            if (n > 0) {
-                if (file.write(chunk, static_cast<size_t>(n)) != static_cast<size_t>(n)) {
-                    ok = false;
-                    break;
-                }
-                total += static_cast<size_t>(n);
-                lastData = millis();
-                continue;
+    kk::AudioReuseState reuseState;
+    reuseState.burstActive = keep;
+    reuseState.sameHost = keep && std::strcmp(gBurst.host, host.c_str()) == 0;
+    reuseState.connected = reuseState.sameHost && client->connected();
+    reuseState.keepAlive = keep && gBurst.keepAlive;
+    bool reuse = kk::audioCanReuseConnection(reuseState);
+
+    // One retry, and only for a reused connection that closed before any byte of
+    // the status line (the server dropped the idle keep-alive).
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        if (reuse) {
+            ++gBurst.reuses;
+            Serial.printf("[audio] tls reuse %u\n", static_cast<unsigned>(gBurst.reuses));
+        } else {
+            if (keep) dropBurstConnection();
+            client->setCACert(tgc::kRootCaPem);
+            client->setHandshakeTimeout(handshakeSec);
+            // The only connect of a clip: the handshake is what a burst saves.
+            if (!client->connect(host.c_str(), 443)) {
+                if (error) *error = "audio connect";
+                if (keep) dropBurstConnection();
+                return false;
+            }
+            Serial.printf("[audio] tls handshake %s\n", host.c_str());
+            if (keep) {
+                ++gBurst.handshakes;
+                snprintf(gBurst.host, sizeof gBurst.host, "%s", host.c_str());
             }
         }
-        if (!client.connected() && !client.available()) break;
-        if (millis() - lastData > 5000) break;
-        delay(2);
+
+        client->print("GET ");
+        client->print(path);
+        client->print(keep ? " HTTP/1.1\r\nHost: " : " HTTP/1.0\r\nHost: ");
+        client->print(host);
+        client->print("\r\nUser-Agent: KaniKey/");
+        client->print(kk::kFirmwareVersion);
+        client->print(keep ? " (unofficial WaniKani client)\r\nConnection: keep-alive\r\n\r\n"
+                           : " (unofficial WaniKani client)\r\nConnection: close\r\n\r\n");
+
+        String status = client->readStringUntil('\n');
+        status.trim();
+        if (status.isEmpty() && reuse && attempt == 0) {
+            ++gBurst.reconnects;
+            Serial.println("[audio] tls reconnect: idle connection closed");
+            dropBurstConnection();
+            reuse = false;
+            continue;
+        }
+        // Any failure below leaves the connection in an unknown state: it is closed
+        // (a burst drops it, a stack client stops), and the clip fails.
+        auto abandon = [&]() {
+            if (keep)
+                dropBurstConnection();
+            else
+                client->stop();
+        };
+        kk::AudioClipHeaders headers;
+        if (!kk::audioParseStatusLine(status.c_str(), &headers)) {
+            abandon();
+            if (error) *error = "audio status";
+            return false;
+        }
+        while (client->connected() || client->available()) {
+            String line = client->readStringUntil('\n');
+            if (line == "\r" || line.isEmpty()) break;
+            kk::audioAddClipHeader(line.c_str(), &headers);
+        }
+        const kk::AudioClipFraming framing = kk::audioClipFraming(headers, kMaxClipBytes);
+        if (framing != kk::AudioClipFraming::Ok) {
+            abandon();
+            if (error) {
+                *error = framing == kk::AudioClipFraming::Chunked
+                             ? String("audio chunked")
+                             : "audio HTTP " + String(headers.code);
+            }
+            return false;
+        }
+        const size_t contentLength = static_cast<size_t>(headers.contentLength);
+        File file = sd.open(tmpPath, "w");
+        if (!file) {
+            abandon();
+            if (error) *error = "audio SD write";
+            return false;
+        }
+        size_t total = 0;
+        uint32_t lastData = millis();
+        bool ok = true;
+        while (total < contentLength) {
+            const int avail = client->available();
+            if (avail > 0) {
+                const size_t want = std::min<size_t>(chunkBytes, contentLength - total);
+                const int n = client->read(chunk, want);
+                if (n > 0) {
+                    if (file.write(chunk, static_cast<size_t>(n)) != static_cast<size_t>(n)) {
+                        ok = false;
+                        break;
+                    }
+                    total += static_cast<size_t>(n);
+                    lastData = millis();
+                    continue;
+                }
+            }
+            if (!client->connected() && !client->available()) break;
+            if (millis() - lastData > 5000) break;
+            delay(2);
+        }
+        file.close();
+        const bool complete = ok && total == contentLength;
+        // Reusable only when the body was read in full, the server did not say
+        // close, and no byte of the next response is already waiting.
+        const bool reusable =
+            keep && complete && kk::audioClipKeepAlive(headers) && !client->available();
+        if (keep) {
+            if (reusable)
+                gBurst.keepAlive = true;
+            else
+                dropBurstConnection();
+        } else {
+            client->stop();
+        }
+        if (!complete) {
+            sd.remove(tmpPath);
+            if (error) *error = "audio short";
+            return false;
+        }
+        if (sd.exists(finalPath)) sd.remove(finalPath);
+        if (!sd.rename(tmpPath, finalPath)) {
+            sd.remove(tmpPath);
+            if (error) *error = "audio rename";
+            return false;
+        }
+        return true;
     }
-    file.close();
-    client.stop();
-    if (!ok || total != contentLength) {
-        sd.remove(tmpPath);
-        if (error) *error = "audio short";
-        return false;
-    }
-    if (sd.exists(finalPath)) sd.remove(finalPath);
-    if (!sd.rename(tmpPath, finalPath)) {
-        sd.remove(tmpPath);
-        if (error) *error = "audio rename";
-        return false;
-    }
-    return true;
+    if (error) *error = "audio status";
+    return false;
 }
 }  // namespace
+
+void audioCacheBeginBurst() { ++gBurst.depth; }
+
+void audioCacheEndBurst() {
+    if (gBurst.depth == 0) return;
+    if (--gBurst.depth > 0) return;
+    if (gBurst.clips)
+        Serial.printf("[audio] burst: %u clips, %u handshakes, %u reconnects\n",
+                      static_cast<unsigned>(gBurst.clips),
+                      static_cast<unsigned>(gBurst.handshakes),
+                      static_cast<unsigned>(gBurst.reconnects));
+    dropBurstConnection();
+    delete gBurst.client;  // its destructor stops it too
+    gBurst.client = nullptr;
+    gBurst.clips = 0;
+    gBurst.handshakes = 0;
+    gBurst.reconnects = 0;
+    gBurst.reuses = 0;
+}
+
+bool audioCacheWillReuse(const char* url) {
+    if (gBurst.depth == 0 || !gBurst.client || !url) return false;
+    String host;
+    String path;
+    if (!parseHttpsUrl(String(url), &host, &path)) return false;
+    kk::AudioReuseState s;
+    s.burstActive = true;
+    s.sameHost = std::strcmp(gBurst.host, host.c_str()) == 0;
+    s.connected = s.sameHost && gBurst.client->connected();
+    s.keepAlive = gBurst.keepAlive;
+    return kk::audioCanReuseConnection(s);
+}
 
 bool audioCacheOpen(fs::FS& sd, uint32_t accountKey) {
     if (accountKey == 0) return false;
@@ -250,7 +382,7 @@ bool audioCacheTakeCreated() {
     return created;
 }
 
-constexpr size_t kClipChunkBytes = 4096;
+constexpr size_t kClipChunkBytes = kAudioClipChunkBytes;
 
 namespace {
 

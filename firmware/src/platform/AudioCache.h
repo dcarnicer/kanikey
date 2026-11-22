@@ -32,6 +32,27 @@ bool audioCacheHasMp3(fs::FS& sd, uint32_t subjectId, uint8_t voice);
 // `handshakeSec` bounds the TLS handshake. Call audioCacheOpen() first.
 uint32_t audioCacheFetchClip(fs::FS& sd, uint32_t subjectId, uint8_t voice, const char* url,
                              uint32_t handshakeSec, std::string* error);
+
+// MEM-30: a burst is one inline drain. Inside it, clips of the same host share one
+// TLS connection (HTTP/1.1 keep-alive) instead of a handshake each. Bursts nest;
+// the outermost end closes the connection and frees its client, and logs
+// `[audio] burst: <k> clips, <h> handshakes, <r> reconnects`. Outside a burst
+// every clip opens and closes its own connection, as before.
+void audioCacheBeginBurst();
+void audioCacheEndBurst();
+
+// True when the next audioCacheFetchClip() for this URL reuses the open
+// connection. The heap rule for that clip is the smaller one (wk/AudioKeepAlive).
+bool audioCacheWillReuse(const char* url);
+
+// Ends the burst when it goes out of scope, so every return path closes it.
+class AudioCacheBurst {
+public:
+    AudioCacheBurst() { audioCacheBeginBurst(); }
+    ~AudioCacheBurst() { audioCacheEndBurst(); }
+    AudioCacheBurst(const AudioCacheBurst&) = delete;
+    AudioCacheBurst& operator=(const AudioCacheBurst&) = delete;
+};
 size_t audioCacheCount();
 uint64_t audioCacheBytes();
 void audioCacheClear(fs::FS& sd);

@@ -16,6 +16,7 @@
 #include "platform/WkClient.h"
 #include "platform/DeviceSettings.h"
 #include "platform/DevToken.h"
+#include "wk/AudioKeepAlive.h"
 #include "wk/AudioQueue.h"
 
 namespace kk::app {
@@ -128,6 +129,15 @@ DrainResult drainOne(bool screenIdle, uint32_t spacingMs, uint32_t handshakeSec)
     if (!kk::audioDrainAllowed(drainStateNow(screenIdle, sinceAttempt, spacingMs)))
         return DrainResult::NotReady;
 
+    // MEM-30: a clip that reuses the burst's live connection needs no handshake,
+    // so it takes the smaller heap rule (wk/AudioKeepAlive). Decided by URL here,
+    // before any download, and the same connection is then used by the fetch.
+    const bool reuse = kk::audioCacheWillReuse(gQueue.front().url);
+    const auto heapOk = [reuse](size_t largest, size_t total) {
+        return reuse ? kk::audioReuseHeapOk(largest, total)
+                     : kk::audioDrainHeapOk(largest, total);
+    };
+
     const bool savedFree = state().ui.gFreeCanvasForRequest;
     state().ui.gFreeCanvasForRequest = true;
     requestBefore();
@@ -136,14 +146,14 @@ DrainResult drainOne(bool screenIdle, uint32_t spacingMs, uint32_t handshakeSec)
     // Home does not need the review batch in RAM (a review reloads it from the
     // card), and a fresh 20-item batch kept the largest block at ~41 KB on
     // hardware. Put it on disk before giving up on the heap.
-    if (!kk::audioDrainHeapOk(largest, total) && screenIdle &&
+    if (!heapOk(largest, total) && screenIdle &&
         (!state().cache.gBatch.subjects.empty() || !state().cache.gBatch.assignments.empty())) {
         evictCachedBatch(true);
         largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         total = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     }
     DrainResult result = DrainResult::Refused;
-    if (!kk::audioDrainHeapOk(largest, total)) {
+    if (!heapOk(largest, total)) {
         gDrainRefused = true;
         Serial.printf("[audio] drain waits for heap: largest %u, free %u\n",
                       static_cast<unsigned>(largest), static_cast<unsigned>(total));
@@ -257,6 +267,9 @@ void drainTick() {
 // queue size at the start) returns false; the rest waits for the Home tick.
 // Returns the clips stored.
 size_t drainInline(AudioClipStep beforeClip = nullptr) {
+    // MEM-30: one TLS connection for the clips of this drain. The guard closes it
+    // on every return, so the review reload and the lesson cards get the heap back.
+    kk::AudioCacheBurst burst;
     const uint32_t start = millis();
     const size_t total = gQueue.size();
     size_t tried = 0;
