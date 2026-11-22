@@ -1,5 +1,6 @@
 // Firmware updates over the air; see Ota.h and docs/ota.md.
 #include "platform/Ota.h"
+#include "platform/NvsQuiet.h"
 
 #include "platform/HeapMark.h"
 
@@ -688,7 +689,7 @@ void abandon() { Update.abort(); }
 String manifestUrl() {
 #ifdef KANIKEY_DEV
     Preferences p;
-    if (p.begin("kanikey", true)) {
+    if (nvsNamespaceExists("kanikey") && p.begin("kanikey", true)) {
         const String value = p.isKey("fwurl") ? p.getString("fwurl", "") : String();
         p.end();
         if (!value.isEmpty() && value.length() <= 200 &&
@@ -721,7 +722,7 @@ bool setManifestUrl(const String& url) {
 SavedState loadSavedState() {
     SavedState state;
     Preferences p;
-    if (!p.begin("kanikey", true)) return state;
+    if (!nvsNamespaceExists("kanikey") || !p.begin("kanikey", true)) return state;
     if (p.isKey("fwbadge")) state.badgeVersion = p.getString("fwbadge", "").c_str();
     state.badgeBytes = p.isKey("fwbytes") ? p.getUInt("fwbytes", 0) : 0;
     if (p.isKey("fwfailed")) state.failedVersion = p.getString("fwfailed", "").c_str();

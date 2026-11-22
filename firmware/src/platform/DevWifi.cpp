@@ -1,4 +1,5 @@
 #include "platform/DevWifi.h"
+#include "platform/NvsQuiet.h"
 
 #include <Preferences.h>
 #include <WiFi.h>
@@ -137,7 +138,7 @@ bool DevWifi::saveCredentials(const String& ssid, const String& pass) {
 bool devWifiReadNvsForMigration(String* ssid, String* pass) {
     if (!ssid || !pass) return false;
     Preferences p;
-    if (!p.begin(kNs, true)) return false;
+    if (!nvsNamespaceExists(kNs) || !p.begin(kNs, true)) return false;
     const bool present = p.isKey(kKeySsid);
     if (present) *ssid = p.getString(kKeySsid, "");
     if (present && p.isKey(kKeyPass)) *pass = p.getString(kKeyPass, "");

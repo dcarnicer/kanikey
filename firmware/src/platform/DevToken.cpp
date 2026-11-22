@@ -1,4 +1,5 @@
 #include "platform/DevToken.h"
+#include "platform/NvsQuiet.h"
 
 #include <Preferences.h>
 #include <esp_heap_caps.h>
@@ -259,7 +260,7 @@ bool credentialsWriteFromNvs(const String& token, const String& ssid, const Stri
 bool devTokenReadNvsForMigration(String* token) {
     if (!token) return false;
     Preferences p;
-    if (!p.begin(kNs, true)) return false;
+    if (!nvsNamespaceExists(kNs) || !p.begin(kNs, true)) return false;
     const bool present = p.isKey(kKeyToken);
     if (present) *token = p.getString(kKeyToken, "");
     p.end();

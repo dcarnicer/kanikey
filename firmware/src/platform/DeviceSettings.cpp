@@ -1,4 +1,5 @@
 #include "platform/DeviceSettings.h"
+#include "platform/NvsQuiet.h"
 
 #include <Preferences.h>
 #include <esp_heap_caps.h>
@@ -298,7 +299,7 @@ bool settingsResetAll() {
 
 bool settingsNvsHasValues() {
     Preferences p;
-    if (!p.begin(kNs, true)) return false;
+    if (!nvsNamespaceExists(kNs) || !p.begin(kNs, true)) return false;
     bool any = p.isKey(kKeyRule) || p.isKey(kKeyName) || p.isKey("order");
     size_t count = 0;
     const SettingDef* all = settingsAll(&count);
@@ -328,7 +329,7 @@ bool settingsWriteCardFileFrom(const SettingsCache& cache, const String& rule, c
 bool settingsReadNvsForMigration(SettingsCache* out, String* tzRule, String* tzName) {
     if (!out) return false;
     Preferences p;
-    if (!p.begin(kNs, true)) return false;
+    if (!nvsNamespaceExists(kNs) || !p.begin(kNs, true)) return false;
     out->load(readPreference, &p);
     if (tzRule) *tzRule = p.isKey(kKeyRule) ? p.getString(kKeyRule, "") : String();
     if (tzName) *tzName = p.isKey(kKeyName) ? p.getString(kKeyName, "") : String();
