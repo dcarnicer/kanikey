@@ -928,6 +928,66 @@ WaniKani writes were authorized for this run.
   drawing) because the heap was fragmented at session end; it is now retried
   every 5 s once a 34 KB block exists.
 
+### 2026-11-22 — STO-01…04, MEM-21/30/33 on the device (dev image, `13abc6b` → `ccc792a`)
+
+Cardputer ADV `9c:cc:01:e0:aa:c8`, 32 GB card. Before anything was flashed, the
+whole 8 MB flash was saved with esptool. `read_flash` through the stub stopped
+at sector 0x0d1000; the ROM loader (`--no-stub`) reads it.
+
+- **Starting point.** Image 0.2.0 from main (dev). LittleFS `/state` held
+  `cache.bin`/`.bak` 3,000 B, `critical.bin` 76 B, `journal.bin` 496 B (29
+  records), `outbox.bin` 16 B (0 pending) with a 40 B `.bak`, and `practice.bin`
+  3,620 B. NVS held the token, the Wi-Fi network, the time zone, the brightness
+  and `fwurl`. No outbox records were created for the test: the boot sync would
+  have sent synthetic reviews to the owner's real account.
+- **First boot of the STO image (STO-04).**
+  - `[sto] migrated outbox: 0 records`, `cache: 20 assignments`,
+    `journal: 29 records`, `critical: 7 items`, `practice: 150 assignments`,
+    `settings: copied from NVS`, `credentials: token and Wi-Fi network copied
+    from NVS`. No secret appears in the log.
+  - `/kanikey/state` holds the five files at their LittleFS sizes, plus
+    `migrated.txt` (107 B).
+  - A dump of the LittleFS region afterwards, read with littlefs-python, shows
+    `/state` empty: the main, `.tmp` and `.bak` sources were deleted.
+  - `boot_ms` was 2,101 against 613 on the old image (a one-time 1.5 s), and the
+    card mounted in 125 ms.
+- **Second boot.** No `migrated` line, only `card file kept; NVS values left
+  alone`. `boot_ms` 746–783 from then on.
+- **Credentials from the card (STO-03).** `w` joins "Shimokitazawa";
+  `GET /v2/user` and `/v2/summary` return 200.
+- **`erase_flash`, then the image again (the cross-firmware case).**
+  - Settings, credentials (decoded with the MAC), cache (20 assignments, 453
+    due), journal, critical and practice all come back from the card; the
+    Wi-Fi join and the API calls work.
+  - The erased NVS made `Preferences::begin(ns, true)` log
+    `nvs_open failed: NOT_FOUND` four times at boot and once at the firmware
+    check. Fixed in `ccc792a` (`platform/NvsQuiet.h`); the next boot logged none.
+- **MEM-30.** `l` opened a 5-lesson batch with 5 clips that were not on the card:
+  - `[audio] tls handshake files.wanikani.com`, then `tls reuse 1`…`4`;
+  - `burst: 5 clips, 1 handshakes, 0 reconnects`;
+  - clip times 804, 545, 466, 560 and 436 ms (only the first one paid the
+    handshake).
+  A review start found all 16 of its clips cached, so it ran no burst.
+- **MEM-21.** A manual sync logged `[critical] page 1: 8 statistics (complete)`
+  and saved 7 items. This account has too few critical items to reach a
+  truncated page; that path is covered by the native tests only.
+- **MEM-33.**
+  - The `[heap]` marks print at `tls wk`, `tls audio`, `tls ota`, `wifi sta`,
+    `begin`, `up` and `off`.
+  - The first Wi-Fi join keeps about 19 KB after `WIFI_OFF` (183,828 → 164,864
+    free).
+  - `wloop 3` after that: 164,868, 164,836 and 164,804 free with the largest
+    block at 86,004, i.e. about 32 B per join/off cycle, with no real growth.
+  - After the first TLS session the largest block on Home fell from 139,252 to
+    86,004.
+- **Review heap.** A 20-item session after a cached batch load: 91,720 free,
+  36,852 largest (60% fragmented).
+- **Not run (needs hands or a different account).**
+  - STO-05: no card, pulling and reinserting the card, low battery.
+  - STO-04: a failed outbox move, and a migration with pending outbox records.
+  - STO-01: the per-save times and a cut between the two renames.
+  - The release image.
+
 ## STO-05 hardware checks (pending)
 
 Host build: review (native tests `run_sto05_tests`, 9 cases). Not run on the
@@ -965,22 +1025,22 @@ code runs only on the device). Not run on the device yet. Tick each item with
 the serial line and the result. Keep the card in for every step unless a step
 says otherwise.
 
-- [ ] Before flashing: on the current main image, create outbox records (answer
+- [x] (2026-11-22, partly: 0 outbox records, settings left as they were) Before flashing: on the current main image, create outbox records (answer
       reviews with Wi-Fi off), change two settings (brightness, dim) and set up
       the token and Wi-Fi. Record the pending count on Home.
-- [ ] Flash this image (dev, then release) with the card in. The log shows
+- [x] (2026-11-22, dev image only) Flash this image (dev, then release) with the card in. The log shows
       `[sto] migrated outbox: N records`, `[sto] migrated journal: N records`,
       the cache, critical and practice lines that apply, `[sto] migrated settings:
       copied from NVS` and `[sto] migrated credentials: token and Wi-Fi network
       copied from NVS`. The Home pending count is unchanged. The settings are the
       ones changed before the flash. The token is not shown in the log.
-- [ ] `fs` on the card: `/kanikey/state` holds the five `.bin` files,
+- [x] (2026-11-22; LittleFS checked from a flash dump) `fs` on the card: `/kanikey/state` holds the five `.bin` files,
       `/kanikey/settings.json`, `/kanikey/credentials.json` and
       `/kanikey/state/migrated.txt` (date, firmware, the items moved). The
       LittleFS partition holds no `/state` files (`fs` shows no `/state`).
-- [ ] Reboot: no `[sto] migrated` line appears, only `card file kept` or
+- [x] (2026-11-22) Reboot: no `[sto] migrated` line appears, only `card file kept` or
       `NVS values left alone`. The outbox, journal and settings are unchanged.
-- [ ] Flash Tangocho (or `erase_flash`), then this image again with the card in:
+- [x] (2026-11-22, `erase_flash`) Flash Tangocho (or `erase_flash`), then this image again with the card in:
       the card files alone bring back the outbox, journal, settings, token and
       Wi-Fi. No `[sto] migrated` line for the card files.
 - [ ] Boot without a card on a device that still has LittleFS state: nothing is
@@ -990,7 +1050,7 @@ says otherwise.
 - [ ] A failed outbox move (for example the card full, or a read error forced
       in a dev build): the notice `Could not move pending reviews / to the card.`
       shows once, the LittleFS outbox is kept, and the next mount tries again.
-- [ ] A USB flash with `erase_region` on the LittleFS region before the image:
+- [x] (2026-11-22, by the `erase_flash` run: no prompt, no format, LittleFS not mounted) A USB flash with `erase_region` on the LittleFS region before the image:
       nothing is formatted, the log shows `[sto] LittleFS blank` (or `not
       mounted`), and no storage prompt appears.
 - [ ] Measure the save time of the migrated outbox and the boot time added by

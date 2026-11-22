@@ -6,12 +6,12 @@ a partition-table change, an erase) loses nothing while the card stays in.
 
 | ID | Title | Priority | Size | Depends on | Wave | Status |
 |---|---|---|---|---|---|---|
-| STO-01 | State stores on the card | P1 | M | none | 1 | review (host build); device check pending |
-| STO-02 | Settings file on the card | P1 | M | ARCH-02 | 1 | review (host build); device check pending |
-| STO-03 | Credentials file on the card | P1 | M | STO-02 | 2 | review (host build); device check pending |
-| STO-04 | One-time migration from LittleFS and NVS | P1 | M | STO-01, STO-02, STO-03 | 3 | review (host build); device check pending |
+| STO-01 | State stores on the card | P1 | M | none | 1 | done on the device 2026-11-22 (dev image); save times and a cut between the renames not measured |
+| STO-02 | Settings file on the card | P1 | M | ARCH-02 | 1 | done on the device 2026-11-22 (loaded after migration and after `erase_flash`); editing on a computer and `settings.bad` not run |
+| STO-03 | Credentials file on the card | P1 | M | STO-02 | 2 | done on the device 2026-11-22 (Wi-Fi and API from the card after `erase_flash`); the wrong-device screen not run |
+| STO-04 | One-time migration from LittleFS and NVS | P1 | M | STO-01, STO-02, STO-03 | 3 | done on the device 2026-11-22 (all seven items moved; no repeat; LittleFS sources deleted); a failed outbox move and pending records not run |
 | STO-05 | No card and card removal | P1 | M | STO-01 | 2 | review (host build); device check pending |
-| STO-06 | Docs and hardware pass | P1 | S | STO-01…STO-05 | 4 | todo |
+| STO-06 | Docs and hardware pass | P1 | S | STO-01…STO-05 | 4 | partial: device pass 2026-11-22 in docs/hardware.md; STO-05 and the setup.md and decisions.md review open |
 | STO-07 | Drop the LittleFS partition (optional) | P3 | M | STO-04 shipped in one release | later | todo |
 
 ---
