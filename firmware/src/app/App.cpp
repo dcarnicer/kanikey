@@ -500,8 +500,13 @@ kk::app::HomeView buildHomeView() {
     view.buttonMenu = tgc::board::buttonsOnly();
     view.focus = static_cast<uint8_t>(state().ui.gHomeFocus % 4);
 
-    // Status priority: API/auth, outbox, offline cache, then notices.
-    if (state().sync.gSyncIssue == SyncIssue::Auth) {
+    // Status priority: the card (STO-05), API/auth, outbox, offline cache, then
+    // notices.
+    if (!state().storage.gFsOk) {
+        snprintf(view.statusText, sizeof view.statusText, "%s",
+                 state().storage.gSdOk ? "Storage unavailable" : "No SD card: reviews need it");
+        view.statusColor = kErr;
+    } else if (state().sync.gSyncIssue == SyncIssue::Auth) {
         snprintf(view.statusText, sizeof view.statusText, "Auth: token rejected");
         view.statusColor = kErr;
     } else if (state().sync.gSyncIssue == SyncIssue::Forbidden) {
@@ -526,9 +531,6 @@ kk::app::HomeView buildHomeView() {
         snprintf(view.statusText, sizeof view.statusText, "Outbox: %u pending",
                  static_cast<unsigned>(view.outboxPending));
         view.statusColor = kWarn;
-    } else if (!state().storage.gFsOk) {
-        snprintf(view.statusText, sizeof view.statusText, "Storage unavailable");
-        view.statusColor = kErr;
     } else if (state().cache.gOffline) {
         cacheStatusLine(view.statusText, sizeof view.statusText);
         view.statusColor = cacheIsStale() ? kErr : kWarn;
@@ -1255,7 +1257,7 @@ void setup() {
                   kk::settingsBlankSeconds(), kk::settingsSleepSeconds());
     // gFsOk now means "state store ready": the card is mounted and
     // /kanikey/state exists. Without it the stores stay off and the existing
-    // storage-not-OK handling applies (the no-card UX is STO-05).
+    // storage-not-OK handling applies (STO-05: Home shows the card status).
     state().storage.gFsOk = kk::stateFsReady();
     if (state().storage.gFsOk) {
         kk::outboxLoad(state().outbox.gOutbox);
@@ -1263,6 +1265,11 @@ void setup() {
                       static_cast<unsigned>(kk::outboxPendingCount(state().outbox.gOutbox)));
     } else {
         Serial.println("[kk] state store not ready: no card or no /kanikey/state");
+    }
+    if (!state().storage.gFsOk) {
+        // STO-05: Home shows "No SD card" and why reviews wait. Enter on Home
+        // retries the card (retryBoot).
+        state().screen.screen = Screen::Home;
     }
     // Register the speaker buffer-release callback before the first clip; the
     // player opens the account's audio cache lazily on the first hint/play.
@@ -1326,10 +1333,12 @@ void loop() {
         state().storage.gPackRecheckPending = false;
         const bool checkCrc = !state().storage.gPackRecheckSkipCrc;
         state().storage.gPackRecheckSkipCrc = false;
-        if (!state().storage.gSdOk) state().storage.gSdOk = mountSd();
-        if (state().storage.gSdOk) openGlyphPacks(checkCrc);
+        if (remountCard()) openGlyphPacks(checkCrc);
         state().display.gDirty = true;
     }
+    // STO-05: a state write failed since the last loop; re-check the card now,
+    // outside the save that failed.
+    if (kk::stateTakeWriteFailure()) storageRecheckAfterWriteFailure();
 
     const uint32_t now = millis();
     firmwareTick(now);

@@ -75,6 +75,7 @@
 #include "wk/SessionStats.h"
 #include "wk/SleepPolicy.h"
 #include "wk/Stats.h"
+#include "wk/StorageGate.h"
 #include "wk/SubjectText.h"
 #include "wk/Time.h"
 #include "ui/Theme.h"
@@ -300,7 +301,20 @@ bool powerTick(uint32_t now) {
                    : kk::screenCanSleep(state().screen, portalActive,
                                         state().storage.gAssetServerActive, firmwareBusy,
                                         auxiliaryScreen);
-    if (deepSleepDue && screenCanSleepNow && batteryPower) {
+    // STO-05: reviews held only in RAM (no card) keep the device awake, the same
+    // way FIX-12 keeps it awake in the quiz. A low battery then gets one warning.
+    // The raw flag, not "non-empty": a sent review whose save failed leaves an
+    // empty RAM outbox, but the card's copy still lists it (see mustStayAwake).
+    const bool stayAwake =
+        kk::mustStayAwake(state().storage.gFsOk, state().storage.gOutboxUnsaved);
+    if (kk::lowBatteryWarningDue(stayAwake && lowBatteryNow(), stayAwake,
+                                 state().storage.gUnsavedWarned)) {
+        state().storage.gUnsavedWarned = true;
+        Serial.println("[power] battery low with reviews in RAM only");
+        wakeScreen();
+        cardLowBatteryNotice();
+    }
+    if (deepSleepDue && screenCanSleepNow && batteryPower && !stayAwake) {
         audioStop();
         if (reviewOpen) {
             // Completed items are already in the outbox; a half-typed answer is

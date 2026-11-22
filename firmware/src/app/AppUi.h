@@ -42,6 +42,11 @@ void noticeKey(const tgc::KeyEvent& e);
 // ("Reviews need a keyboard"); any button closes the notice and nothing else
 // changes.
 void needsKeyboardNotice(const char* line);
+// STO-05: notices that any key closes. The screen underneath stays as it was: a
+// card removed mid-review must not end the review.
+void noCardNotice(const char* line);
+void cardRemovedNotice();
+void cardLowBatteryNotice();
 
 void localHm(uint32_t epoch, char* out, size_t n);
 void localDate(uint32_t epoch, char* out, size_t n);

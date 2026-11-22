@@ -928,6 +928,36 @@ WaniKani writes were authorized for this run.
   drawing) because the heap was fragmented at session end; it is now retried
   every 5 s once a 34 KB block exists.
 
+## STO-05 hardware checks (pending)
+
+Host build: review (native tests `run_sto05_tests`, 9 cases). Not run on the
+device yet. Tick each item with the serial line and the result.
+
+- [ ] Boot without a card: Home opens with `No SD card: reviews need it`; `R`
+      and `L` show the `No SD card` notice and do not start; Settings opens
+      with defaults; `Enter` on Home re-checks the card and shows the notice
+      again while it is absent.
+- [ ] Boot without a card, then insert the card and press `Enter` on Home: the
+      status clears, the outbox and cache load, and the Home counts appear.
+- [ ] Pull the card after two answers in a review, finish the session. The
+      `SD card removed.` notice shows once, the session goes on, and the serial
+      log shows `[sd] card gone` with the outbox left in RAM.
+- [ ] Reinsert the card (no reboot), then the remount line
+      `[sd] remount: saving N RAM reviews` appears, the outbox is on the card
+      (check with `fs`), and `O` / sync sends it.
+- [ ] Pull the card with unsaved reviews and wait past the idle-sleep time
+      (dev image: `Z 30`, then `O` for the simulated battery, as in FIX-12): no
+      `[power] idle sleep` in the log and the device stays awake.
+- [ ] The `Battery low` notice needs a real battery below 20% on battery power
+      (the sleep check uses the real reading, not `O`): with a low cell, the
+      notice shows once with unsaved reviews and no card; it does not repeat.
+- [ ] Glyph packs across a pull: after the removal notice, the review screen
+      falls back to `no pack` (no read on the dead handle); after reinsert
+      (no reboot), `[pack] font:` and `[pack] radicals:` are logged and the
+      kana/kanji render again.
+- [ ] A failed write with the card still present keeps the outbox unsaved
+      (`[sd] write failed; card still present`), and the next review saves it.
+
 ## Round 2 hardware checks
 
 Round-2 tasks use the same device tools as the v1 passes. Record each check

@@ -6,6 +6,20 @@ namespace kk {
 
 fs::FS& stateFs() { return SD; }
 
+namespace {
+bool gWriteFailed = false;
+}  // namespace
+
+void stateNoteWriteFailure() { gWriteFailed = true; }
+
+bool stateTakeWriteFailure() {
+    const bool failed = gWriteFailed;
+    gWriteFailed = false;
+    return failed;
+}
+
+void stateReleaseCard() { SD.end(); }
+
 bool stateFsReady() {
     // cardType() is CARD_NONE until SD.begin() succeeds; SD.exists() is only
     // safe after that.

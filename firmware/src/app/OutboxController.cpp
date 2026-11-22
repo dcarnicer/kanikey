@@ -383,12 +383,15 @@ void discardSelectedOutboxItem() {
     // the in-memory item and shows a note instead of pretending it is gone.
     std::vector<kk::OutboxItem> next = state().outbox.gOutbox;
     if (!kk::outboxRemove(next, seq)) return;
-    if (state().storage.gFsOk && !kk::outboxSave(next)) {
+    // Without the card the discard is kept in RAM only (STO-05: unsaved).
+    const bool saved = state().storage.gFsOk && kk::outboxSave(next);
+    if (state().storage.gFsOk && !saved) {
         snprintf(state().outbox.gOutboxNote, sizeof state().outbox.gOutboxNote, "Could not save outbox");
         Serial.println("[outbox] discard save failed");
         state().display.gDirty = true;
         return;
     }
+    state().storage.gOutboxUnsaved = !saved;
 
     std::vector<uint32_t> remaining;
     for (const kk::OutboxItem& it : next)
@@ -427,8 +430,18 @@ size_t outboxFreeSlots() {
 }
 
 void saveOutbox() {
-    if (!state().storage.gFsOk) return;  // no storage: the in-memory outbox is all we have
-    if (!kk::outboxSave(state().outbox.gOutbox)) Serial.println("[outbox] save failed");
+    // STO-05: without the card, or when the write fails, the RAM outbox is the
+    // only copy. It stays marked unsaved until a save or a remount succeeds.
+    if (!state().storage.gFsOk) {
+        state().storage.gOutboxUnsaved = true;
+        return;
+    }
+    if (!kk::outboxSave(state().outbox.gOutbox)) {
+        state().storage.gOutboxUnsaved = true;
+        Serial.println("[outbox] save failed");
+        return;
+    }
+    state().storage.gOutboxUnsaved = false;
 }
 
 namespace {

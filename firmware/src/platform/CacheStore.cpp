@@ -123,6 +123,7 @@ bool cacheSaveSnapshot(const CacheSnapshot& snapshot) {
     }
     stateEnsureDirs();
     if (!writeAtomic(kCachePath, kCacheTmp, kCacheBak, bytes)) {
+        stateNoteWriteFailure();
         Serial.println("[cache] snapshot write failed");
         return false;
     }

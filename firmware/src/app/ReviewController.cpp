@@ -76,6 +76,7 @@
 #include "wk/RomajiIme.h"
 #include "wk/SessionStats.h"
 #include "wk/Stats.h"
+#include "wk/StorageGate.h"
 #include "wk/SubjectText.h"
 #include "wk/SubmitPolicy.h"
 #include "wk/Text.h"
@@ -806,7 +807,11 @@ void startReview() {
         return;
     }
     audioStop();
-    if (state().storage.gFsFormatPrompt) return;  // wait for the storage choice
+    // STO-05: the reviews are saved on the card; without it nothing may start.
+    if (kk::sessionStartNotice(state().storage.gFsOk) == kk::StorageNotice::NoCard) {
+        noCardNotice("Reviews need the SD card.");
+        return;
+    }
     if (!state().session.gHaveSummary) return;
     state().lesson.quizBatch = false;
     state().study.gPracticeActive = false;

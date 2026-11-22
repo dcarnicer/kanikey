@@ -67,4 +67,14 @@ bool stateReplace(const char* tmp, const char* path, const char* bak);
 // [minBytes, maxBytes]. False when missing, the wrong size or a short read.
 bool stateReadFile(const char* path, size_t minBytes, size_t maxBytes, std::vector<uint8_t>* out);
 
+// STO-05: every state save path calls this when a write fails. It only sets a
+// flag: the app reads it once per loop (stateTakeWriteFailure) and re-checks the
+// card, so no store acts on the card from inside its own save.
+void stateNoteWriteFailure();
+// True once after one or more failures; clears the flag.
+bool stateTakeWriteFailure();
+// Unmounts the card after it was found gone. SD.begin() returns at once while
+// the driver still holds the card, so a later mount would not probe the slot.
+void stateReleaseCard();
+
 }  // namespace kk

@@ -443,7 +443,10 @@ Home ──L──► Lessons list ──Space──► select up to N
 | 422 on submit | `WaniKani rejected this review (HTTP 422)` in Outbox | Marks it rejected; keeps it for `O: outbox` |
 | 409 on submit | `Conflict (409); it may have changed` | Marks it rejected; keeps it for `O: outbox` |
 | 50 failed attempts | `Not sent after N attempts` | Marks it stuck; keeps it for `O: outbox` |
-| SD removed | `No SD card` | Retry; a session cannot fetch subjects |
+| No SD card at boot | Home: `No SD card: reviews need it` (status line) | Reviews and lessons do not start; Enter on Home retries the card (STO-05) |
+| Reviews or lessons without the card | Notice `No SD card` / `Reviews need the SD card.` (or `Lessons need the SD card.`) / any key | Refuses the start; the screen underneath stays |
+| SD card removed mid-session | Notice `SD card removed.` / `Reviews are kept until the card is back.` / any key | Keeps answered reviews in RAM and the session goes on; the card is re-checked on the next failed write (STO-05) |
+| Low battery, reviews only in RAM | Notice `Battery low` / `Reviews are kept in RAM only.` / `Insert the card to save them.` (once) | Idle deep sleep stays off while reviews are held in RAM and no card is mounted (STO-05) |
 | Missing glyph | `no pack` + `check SD` (no font); `no glyph` + `no radicals` or `not in pack` | Draws the explicit state; does not fake a character |
 | Unreliable clock | `Clock not set` | Requests sync; if not, `created_at` is omitted |
 
@@ -1264,8 +1267,11 @@ radical/vocabulary page set (see [`docs/hardware.md`](hardware.md), 2026-11-19).
 
 - **Not configured:** Boot `Token needed` + `Enter: setup`; Boot `Wi-Fi needed`
   offers `Enter: on-device  P: phone`.
-- **No SD:** `No SD card` + `Insert a FAT32 card with /kanikey/glyphs.kgp` +
-  `Enter: retry`.
+- **No SD:** the app opens on Home with `No SD card: reviews need it` in the
+  status line. Reviews and lessons show the notice `No SD card` and say why
+  (§4.5). Settings run on defaults. `Enter` on Home retries the card; the
+  boot screen's `Insert a FAT32 card with /kanikey/glyphs.kgp` remains the
+  text for a card without the glyph pack.
 - **Visual pack:** `Pack missing` + `Press Enter to download it` + `from the
   setup page` + `Enter: setup`. A missing radical pack is not a boot error; its
   prompts show `no glyph` / `no radicals` or `not in pack`.

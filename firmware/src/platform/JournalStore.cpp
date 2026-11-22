@@ -72,7 +72,10 @@ bool rewriteFile(uint32_t drop) {
     if (drop > gJournal.count) return false;
     stateEnsureDirs();
     File src = stateFs().open(kJournalPath, "r");
-    if (!src) return false;
+    if (!src) {
+        stateNoteWriteFailure();
+        return false;
+    }
     File dst = stateFs().open(kJournalTmp, "w");
     bool ok = dst && writeHeader(dst, gJournal.accountKey, gJournal.base + drop);
     uint8_t chunk[kChunkBytes];
@@ -91,9 +94,13 @@ bool rewriteFile(uint32_t drop) {
     if (dst) dst.close();
     if (!ok) {
         stateFs().remove(kJournalTmp);
+        stateNoteWriteFailure();
         return false;
     }
-    if (!stateReplace(kJournalTmp, kJournalPath, kJournalBak)) return false;
+    if (!stateReplace(kJournalTmp, kJournalPath, kJournalBak)) {
+        stateNoteWriteFailure();
+        return false;
+    }
     gJournal.base += drop;
     gJournal.count -= drop;
     gJournal.needsRewrite = false;
@@ -107,9 +114,13 @@ bool createJournal(uint32_t accountKey) {
     if (file) file.close();
     if (!ok) {
         stateFs().remove(kJournalTmp);
+        stateNoteWriteFailure();
         return false;
     }
-    if (!stateReplace(kJournalTmp, kJournalPath, kJournalBak)) return false;
+    if (!stateReplace(kJournalTmp, kJournalPath, kJournalBak)) {
+        stateNoteWriteFailure();
+        return false;
+    }
     gJournal = JournalState{};
     gJournal.open = true;
     gJournal.accountKey = accountKey;
@@ -164,10 +175,12 @@ bool migrateV1(const JournalHeader& h, uint32_t accountKey) {
     if (dst) dst.close();
     if (!ok) {
         stateFs().remove(kJournalTmp);
+        stateNoteWriteFailure();
         Serial.println("[journal] v1 migration failed");
         return false;
     }
     if (!stateReplace(kJournalTmp, kJournalPath, kJournalBak)) {
+        stateNoteWriteFailure();
         Serial.println("[journal] v1 migration failed");
         return false;
     }
@@ -241,6 +254,7 @@ uint32_t journalAppend(const JournalRecord& record) {
     if (file) file.close();
     if (!ok) {
         gJournal.needsRewrite = true;
+        stateNoteWriteFailure();
         Serial.println("[journal] append failed");
         return 0;
     }
@@ -270,7 +284,10 @@ bool journalPatchSrsAfter(uint32_t handle, uint8_t stage) {
         ok = file.seek(recordOffset(index) + 12) && file.write(encoded + 12, 2) == 2;
     }
     file.close();
-    if (!ok) Serial.println("[journal] SRS patch failed");
+    if (!ok) {
+        stateNoteWriteFailure();
+        Serial.println("[journal] SRS patch failed");
+    }
     return ok;
 }
 

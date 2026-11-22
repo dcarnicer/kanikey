@@ -79,6 +79,7 @@
 #include "wk/RomajiIme.h"
 #include "wk/SessionStats.h"
 #include "wk/Stats.h"
+#include "wk/StorageGate.h"
 #include "wk/SubjectText.h"
 #include "wk/Text.h"
 #include "wk/Time.h"
@@ -995,6 +996,11 @@ void releaseLessonData() {
 }
 
 void startLessons() {
+    // STO-05: lessons are journaled on the card; without it nothing may start.
+    if (kk::sessionStartNotice(state().storage.gFsOk) == kk::StorageNotice::NoCard) {
+        noCardNotice("Lessons need the SD card.");
+        return;
+    }
     if (!state().session.gHaveSummary) return;
     LessonState& l = state().lesson;
     // A fresh entry from Home re-arms the workload guard; continuing a

@@ -40,14 +40,21 @@ bool criticalSave(uint32_t accountKey, const std::vector<CriticalItem>& items) {
     if (!encodeCriticalList(items, accountKey, nowSeconds(), &bytes)) return false;
     stateEnsureDirs();
     File file = stateFs().open(kCriticalTmp, "w");
-    if (!file) return false;
+    if (!file) {
+        stateNoteWriteFailure();
+        return false;
+    }
     const bool ok = file.write(bytes.data(), bytes.size()) == bytes.size();
     file.close();
     if (!ok) {
         stateFs().remove(kCriticalTmp);
+        stateNoteWriteFailure();
         return false;
     }
-    if (!stateReplace(kCriticalTmp, kCriticalPath, kCriticalBak)) return false;
+    if (!stateReplace(kCriticalTmp, kCriticalPath, kCriticalBak)) {
+        stateNoteWriteFailure();
+        return false;
+    }
     Serial.printf("[critical] saved %u items\n", static_cast<unsigned>(items.size()));
     return true;
 }
