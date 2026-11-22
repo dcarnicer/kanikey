@@ -951,6 +951,10 @@ device yet. Tick each item with the serial line and the result.
 - [ ] The `Battery low` notice needs a real battery below 20% on battery power
       (the sleep check uses the real reading, not `O`): with a low cell, the
       notice shows once with unsaved reviews and no card; it does not repeat.
+- [ ] Glyph packs across a pull: after the removal notice, the review screen
+      falls back to `no pack` (no read on the dead handle); after reinsert
+      (no reboot), `[pack] font:` and `[pack] radicals:` are logged and the
+      kana/kanji render again.
 - [ ] A failed write with the card still present keeps the outbox unsaved
       (`[sd] write failed; card still present`), and the next review saves it.
 

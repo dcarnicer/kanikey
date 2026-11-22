@@ -467,7 +467,12 @@ bool mountSd() {
 }
 
 bool remountCard() {
-    if (!state().storage.gSdOk) state().storage.gSdOk = mountSd();
+    if (!state().storage.gSdOk) {
+        state().storage.gSdOk = mountSd();
+        // The packs were closed when the card was lost (storageRecheckAfterWriteFailure).
+        // Open them as boot does, without the CRC pass; an explicit check still runs.
+        if (state().storage.gSdOk) openGlyphPacks(false);
+    }
     state().storage.gFsOk = kk::stateFsReady();
     if (state().storage.gFsOk) {
         const kk::RemountAction action = kk::remountAction(
@@ -495,6 +500,11 @@ void storageRecheckAfterWriteFailure() {
     const bool wasReady = state().storage.gFsOk;
     state().storage.gFsOk = false;
     state().storage.gSdOk = false;
+    // The pack handles are files on the card: close them before the driver is
+    // released, so no read touches a dead handle. A closed pack draws its
+    // "no pack" fallback (GlyphPack::ready() is false).
+    state().storage.gFontPack.close();
+    state().storage.gRadicalPack.close();
     kk::stateReleaseCard();
     Serial.println("[sd] card gone; reviews stay in RAM until it is back");
     if (kk::cardChangeNotice(wasReady, false) == kk::StorageNotice::CardRemoved)

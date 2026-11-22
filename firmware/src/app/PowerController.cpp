@@ -303,9 +303,10 @@ bool powerTick(uint32_t now) {
                                         auxiliaryScreen);
     // STO-05: reviews held only in RAM (no card) keep the device awake, the same
     // way FIX-12 keeps it awake in the quiz. A low battery then gets one warning.
-    const bool unsavedReviews =
-        state().storage.gOutboxUnsaved && !state().outbox.gOutbox.empty();
-    const bool stayAwake = kk::mustStayAwake(state().storage.gFsOk, unsavedReviews);
+    // The raw flag, not "non-empty": a sent review whose save failed leaves an
+    // empty RAM outbox, but the card's copy still lists it (see mustStayAwake).
+    const bool stayAwake =
+        kk::mustStayAwake(state().storage.gFsOk, state().storage.gOutboxUnsaved);
     if (kk::lowBatteryWarningDue(stayAwake && lowBatteryNow(), stayAwake,
                                  state().storage.gUnsavedWarned)) {
         state().storage.gUnsavedWarned = true;

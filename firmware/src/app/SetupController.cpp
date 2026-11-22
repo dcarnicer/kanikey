@@ -571,11 +571,10 @@ void retryBoot() {
         return;
     }
     if (!state().storage.gSdOk) {
-        // STO-05: the card is back or still missing. Without it the notice says
-        // why; the boot screens below need the card and must not run.
-        if (remountCard()) {
-            openGlyphPacks();
-        } else {
+        // STO-05: the card is back or still missing. remountCard() opens the
+        // packs when it mounts. Without a card the notice says why, and the boot
+        // steps below need the card, so they must not run.
+        if (!remountCard()) {
             noCardNotice("Insert the SD card, then press Enter.");
             return;
         }

@@ -8,9 +8,11 @@ namespace kk {
 // not start without it.
 bool canStartSession(bool cardReady);
 
-// Idle deep sleep is suppressed while reviews exist only in RAM: no card is
-// mounted and the RAM outbox is not saved. Light sleep keeps RAM, so it may
-// still run.
+// Idle deep sleep is suppressed while the RAM outbox has changes the card does
+// not have and no card is mounted. "Empty" does not matter: a review sent with
+// the card gone empties the RAM outbox, but the card's copy still lists it, so
+// sleeping would lose the fact that it was sent. Light sleep keeps RAM, so it
+// may still run.
 bool mustStayAwake(bool cardReady, bool unsavedOutbox);
 
 enum class StorageNotice : unsigned char { None, NoCard, CardRemoved };
@@ -28,9 +30,10 @@ StorageNotice cardChangeNotice(bool wasReady, bool nowReady);
 bool lowBatteryWarningDue(bool lowBattery, bool mustStay, bool alreadyWarned);
 
 // What a card mount does with the RAM outbox (the remount rule). Unsaved RAM
-// reviews are saved first, always. A saved, non-empty RAM outbox is never
-// replaced by the card's copy. An empty RAM outbox loads the card's copy, as at
-// boot. Without a card nothing happens.
+// changes are saved first, even when the RAM outbox is empty: writing it clears
+// the stale copy on the card. A saved RAM outbox is never replaced by the card's
+// copy. Only a saved, empty RAM outbox loads the card's copy, as at boot.
+// Without a card nothing happens.
 enum class RemountAction : unsigned char { None, SaveRam, LoadCard };
 RemountAction remountAction(bool cardReady, bool ramEmpty, bool ramUnsaved);
 
