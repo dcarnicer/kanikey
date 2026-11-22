@@ -37,6 +37,11 @@ constexpr const char* kCriticalBak = "/kanikey/state/critical.bak";
 constexpr const char* kPracticePath = "/kanikey/state/practice.bin";
 constexpr const char* kPracticeTmp = "/kanikey/state/practice.tmp";
 constexpr const char* kPracticeBak = "/kanikey/state/practice.bak";
+// Settings (STO-02), beside /kanikey/state: the file, its tmp and bak, and a malformed copy.
+constexpr const char* kSettingsPath = "/kanikey/settings.json";
+constexpr const char* kSettingsTmp = "/kanikey/settings.tmp";
+constexpr const char* kSettingsBak = "/kanikey/settings.bak";
+constexpr const char* kSettingsBad = "/kanikey/settings.bad";
 
 // The filesystem of every state store: the microSD card.
 fs::FS& stateFs();

@@ -1202,8 +1202,8 @@ void setup() {
     // board owns it, so a new panel cannot be left portrait here. A timer wake
     // keeps the panel dark until the reminder decides (see below).
     tgc::board::setOrientation(true);
-    if (!timerWake) tgc::board::setBrightness(kk::settingsBrightness());
-    kk::settingsApplyTimeZone();
+    // STO-02: brightness, timings and the time zone come from the card's settings,
+    // applied after the mount below. Until then the defaults are in effect.
 
     ensureCanvas();
     kk::wkSetRequestHooks(requestBefore, requestAfter);
@@ -1228,8 +1228,6 @@ void setup() {
                   static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL |
                                                                          MALLOC_CAP_8BIT)));
     Serial.printf("[kk] keyboard: %s\n", tgc::board::hasKeyboard() ? "yes" : "no");
-    Serial.printf("[kk] idle dim %d s, blank %d s, sleep %d s\n", kk::settingsDimSeconds(),
-                  kk::settingsBlankSeconds(), kk::settingsSleepSeconds());
 
     // LittleFS is mounted only for the one-time migration (STO-04), which reads
     // the old /state files. Nothing else uses it, so a failed mount is logged and
@@ -1248,6 +1246,13 @@ void setup() {
     }
 
     state().storage.gSdOk = mountSd();
+    // STO-02: the settings are read once from /kanikey/settings.json now the card
+    // is mounted; the brightness, timings and time zone apply from them.
+    kk::settingsLoadFromCard();
+    if (!timerWake) tgc::board::setBrightness(kk::settingsBrightness());
+    kk::settingsApplyTimeZone();
+    Serial.printf("[kk] idle dim %d s, blank %d s, sleep %d s\n", kk::settingsDimSeconds(),
+                  kk::settingsBlankSeconds(), kk::settingsSleepSeconds());
     // gFsOk now means "state store ready": the card is mounted and
     // /kanikey/state exists. Without it the stores stay off and the existing
     // storage-not-OK handling applies (the no-card UX is STO-05).

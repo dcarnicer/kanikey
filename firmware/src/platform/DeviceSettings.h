@@ -1,23 +1,32 @@
 #pragma once
-// Device settings stored in NVS alongside the token: the POSIX time zone rule
-// and its display name. The setup portal writes them from the browser.
+// Device settings, kept on the card in /kanikey/settings.json (STO-02): every
+// registry row and the POSIX time zone rule with its display name. They are
+// read once after the card mounts and held in RAM; a change rewrites the file.
+// The setup portal writes the time zone from the browser.
 #include <Arduino.h>
 
 #include "wk/ReviewQueue.h"
+#include "wk/SettingsFile.h"
+#include "wk/SettingsModel.h"
 
 namespace kk {
 
 // Kept as the fallback for devices configured before the setup portal.
 constexpr const char* kDefaultTimeZoneRule = "CET-1CEST,M3.5.0,M10.5.0/3";
-constexpr size_t kTimeZoneRuleMax = 63;
-constexpr size_t kTimeZoneNameMax = 47;
 
-// Loads the saved rule (or the default) and applies it with setenv/tzset.
+// STO-02: reads /kanikey/settings.json into RAM. Call once after the card is
+// mounted; until then the registry defaults and the default time zone are in
+// effect. Without a card the defaults stay and nothing is saved. A malformed
+// file is moved to /kanikey/settings.bad and the defaults are used. Returns
+// true when the card is the source of the settings.
+bool settingsLoadFromCard();
+// Applies the time zone in RAM with setenv/tzset.
 void settingsApplyTimeZone();
 String settingsTimeZoneRule();
 String settingsTimeZoneName();
 // False for an empty/over-long rule or one with characters outside the POSIX
-// TZ set. `name` may be empty; it is only for display.
+// TZ set. `name` may be empty; it is only for display. The value is applied in
+// RAM even when it cannot be saved (no card); then the return is false.
 bool settingsSaveTimeZone(const String& rule, const String& name);
 
 // Display and power timings. Brightness is 8..255; the timings are seconds and
@@ -59,17 +68,24 @@ bool settingsSetPracticeLessonsMode(int mode);
 int settingsPracticeSize();
 bool settingsSetPracticeSize(int size);
 
-// Generic access for registry-driven rows. `settingsGetInt` reads the fixed
-// boot cache; `settingsSetInt` validates against the registry, writes NVS only
-// when the value changes, and returns true when the value is already current.
+// Generic access for registry-driven rows. `settingsGetInt` reads the RAM
+// cache. `settingsSetInt` validates against the registry; a value already
+// current returns true with no card write. A changed value is written to the
+// card file and returns true. With no card, or none read yet, the RAM value
+// changes and the call returns false (the caller reports it). A failed write is
+// rolled back and returns false.
 bool settingsGetInt(const char* nvsKey, int* out);
 bool settingsSetInt(const char* nvsKey, int value);
 
-// CFG-03: removes every registry key (never Preferences::clear(), so the token,
-// the time zone and the display name survive) and reloads the cache with the
-// registry defaults. Returns false when NVS cannot be opened; the caller then
-// keeps the old values.
+// CFG-03: restores every registry default and rewrites the card file. The time
+// zone is kept. Returns false when the card cannot take the write (the RAM
+// values are still reset) or the write fails (the RAM values are restored).
 bool settingsResetAll();
+
+// STO-04 only: reads the old NVS namespace "kanikey" read-only into `out`
+// (legacy `order` mapping included) and its time zone. Normal operation never
+// calls it. False when the namespace cannot be opened.
+bool settingsReadNvsForMigration(SettingsCache* out, String* tzRule, String* tzName);
 
 // Sync preferences (SPEED-02, SPEED-04). The auto-sync mode is stored as its
 // meaning: 0 Off, 1 Quick, 2 Full. The full interval is stored in seconds and

@@ -1151,6 +1151,12 @@ radical/vocabulary page set (see [`docs/hardware.md`](hardware.md), 2026-11-19).
   outbox survive; the device does not restart.
 - Licenses and attributions are in `LICENSE` and `THIRD_PARTY_NOTICES.md`; the
   About header marks the app as unofficial.
+- **Where settings persist (STO-02).** Every setting and the time zone live in
+  `/kanikey/settings.json` on the microSD card, read once after the card mounts
+  and rewritten only when a value changes. The file can be edited on a computer.
+  Without a card the settings run on their defaults, a change lasts until the
+  restart and the menu reports `Could not save the setting`. A malformed file is
+  kept as `settings.bad` and the defaults are used.
 - **Implementation (2026-11-19, CFG-01/02/03).** The sectioned menu above is
   live, backed by the 48-row registry. The disruptive rows (`Wi-Fi`,
   `Setup portal`, `Firmware › Install update`, `Sign out`, `Clear cache`,
