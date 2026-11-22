@@ -50,6 +50,54 @@ Product and interaction ideas are inspired by
 Ortego, MIT License. No Kakehashi source code is included; if code is copied
 later, the MIT notice above applies with Pedro Ortego's copyright.
 
+## CrossPoint Reader and PaperDIY Reader — MIT
+
+`firmware/scripts/patch_pioarduino_cache.py` is copied unchanged, apart from
+its header comment, from
+[CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader)
+through the owner's PaperDIY Reader fork. CrossPoint's own code is distributed
+under the MIT License:
+
+```
+MIT License
+
+Copyright (c) 2026 PaperDIY Reader contributors
+Copyright (c) 2025 CrossPoint Reader organization
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+**License boundary.** Only CrossPoint's own code is under MIT. Its repository
+also bundles third-party code with other licenses, listed in its
+`licenses/README.md`:
+- wolfSSL and wolfCrypt are GPL-2.0-or-later, and CrossPoint's combined
+  firmware is GPLv3 because it links them;
+- WebSockets is LGPL-2.1;
+- some hyphenation patterns are LPPL;
+- the copied code in `licenses/borrowed-code.txt` keeps its own licenses.
+
+KaniKey copies none of that material and does not link wolfSSL. Its TLS is
+mbedTLS from ESP-IDF (Apache-2.0). Before anything else is copied from
+CrossPoint or PaperDIY Reader, check that file's own license and origin. Code
+under the GPL, or code that needs wolfSSL, would make the KaniKey firmware GPL
+and cannot be copied into this MIT tree.
+
 ## M5Unified and M5GFX — MIT
 
 The firmware builds against

@@ -1486,3 +1486,25 @@ compatibility with the 2.0.17 images is accepted: the app has no users yet.
   and `Stream::setTimeout` is still the read limit (milliseconds).
 - mbedTLS 3 takes the plain `mbedtls_sha256_starts/update/finish` names; the
   `_ret` variants are gone.
+
+---
+
+## 2026-11-22 — Copied code: per-file license check, no GPL
+
+**Decision:** KaniKey only copies code whose own license is compatible with
+MIT, and it records every copy in `THIRD_PARTY_NOTICES.md`. The license is
+checked per file, not per repository. Nothing under the GPL is copied or linked;
+in particular wolfSSL is not used, and TLS stays on mbedTLS from ESP-IDF.
+
+**Why:** CrossPoint Reader and the owner's PaperDIY Reader fork are MIT for
+their own code, but they link wolfSSL (GPL-2.0-or-later), so their combined
+firmware is GPLv3. They also bundle LGPL and LPPL parts. Copying any of that
+would make the KaniKey firmware GPL. The pioarduino cache patch
+(`firmware/scripts/patch_pioarduino_cache.py`) is CrossPoint's own MIT code. Its
+header used to say "same owner"; it now names CrossPoint, and its MIT notice is
+in `THIRD_PARTY_NOTICES.md`.
+
+**Implications:** `docs/spec/README.md` §2 (Licensing) carries the rule for
+every task and subagent. The STO tasks (`docs/spec/13-sd-storage.md`)
+reimplement CrossPoint's SD storage design rather than copying it. Any later
+copy from CrossPoint names the file and its origin in its header.

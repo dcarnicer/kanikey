@@ -83,6 +83,19 @@ Every task must respect these. A task that cannot should stop and report why.
   bumping their version and keeping the old file readable or explicitly
   discarded.
 
+**Licensing**
+
+- KaniKey is MIT. Code copied from another project must be under a license
+  compatible with MIT (MIT, BSD, Apache-2.0, zlib, CC0). Keep its notice and add
+  it to [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
+- Check the license of each file, not of the repository. CrossPoint Reader and
+  the owner's PaperDIY Reader fork are MIT for their own code. They also bundle
+  wolfSSL (GPL-2.0-or-later, which makes their firmware GPLv3), LGPL and LPPL
+  parts, and the borrowed code listed in their `licenses/` folder. Never copy
+  those parts or link wolfSSL. KaniKey stays on mbedTLS (Apache-2.0).
+- Reusing ideas does not need a notice; copying code always does. When in
+  doubt, reimplement and say so in the task report.
+
 ---
 
 ## 3. Document map
@@ -100,7 +113,8 @@ Every task must respect these. A task that cannot should stop and report why.
 | [08-reminders-audio.md](08-reminders-audio.md) | REM, AUD | 6 | Device-local reminders and vocabulary audio |
 | [09-docs-onboarding.md](09-docs-onboarding.md) | DOC, ONB | 8 | Mockups, docs alignment and easier pack setup |
 | [11-flash-headroom.md](11-flash-headroom.md) | FLASH | 3 | Flash attribution, behaviour-neutral trims (sscanf applied, −9,708 B) and the 8 MB partition proposal with its SD migration |
-| [12-memory.md](12-memory.md) | MEM | 25 | RAM headroom: measured budget (Wi-Fi 53 KB, batch 58 KB, TLS 2 × 16.7 KB), the Arduino 3 migration and `custom_sdkconfig`, quick code wins, batch structure and network behaviour |
+| [12-memory.md](12-memory.md) | MEM | 21 | RAM headroom: measured budget (Wi-Fi 53 KB, batch 58 KB, TLS 2 × 16.7 KB), the Arduino 3 migration and `custom_sdkconfig`, quick code wins, batch structure and network behaviour |
+| [13-sd-storage.md](13-sd-storage.md) | STO | 7 | All working state on the microSD card, CrossPoint-style: stores, settings and credentials under `/kanikey/`, a one-time migration from LittleFS/NVS, and the no-card and card-removal paths |
 
 [03-settings.md](03-settings.md) (CFG-02) is the single source of truth for setting IDs, labels, choices, defaults and NVS keys. Other files refer to settings by those IDs (`R1`…`M7`); if a task file and CFG-02 disagree, CFG-02 wins and the task file is corrected.
 

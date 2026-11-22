@@ -1,5 +1,8 @@
-# Copied from paperdiy-reader-fix-battery/scripts/patch_pioarduino_cache.py (same owner,
-# same pioarduino 55.03.311 pin). Keep the two in step when either changes.
+# Copied unchanged from CrossPoint Reader's scripts/patch_pioarduino_cache.py, through
+# the owner's paperdiy-reader fork (branch fix/battery-profile-live). MIT, Copyright (c)
+# 2025 CrossPoint Reader organization and 2026 PaperDIY Reader contributors; see
+# THIRD_PARTY_NOTICES.md. Same pioarduino 55.03.311 pin: keep the two in step when
+# either changes.
 #
 # Fixes pioarduino's custom-core cache check, which tests a global
 # framework-arduinoespressif32-libs/sdkconfig file. Any env that builds a custom
