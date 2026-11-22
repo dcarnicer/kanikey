@@ -19,4 +19,13 @@ size_t effectiveBodyCap(size_t requestedCap, size_t bufferSize, uint32_t devCap)
 // API.
 bool devHostAllowed(std::string_view host, uint32_t port);
 
+// Argument of `wloop [n]` (MEM-33): the number of Wi-Fi join/off cycles.
+// Empty (or only spaces) gives the default 3. Digits are clamped to 1..10.
+// Anything else (a sign, letters, "2x") is rejected and gives the default 3
+// too, so a typo runs the usual three cycles instead of an unexpected count.
+constexpr uint32_t kWloopDefault = 3;
+constexpr uint32_t kWloopMin = 1;
+constexpr uint32_t kWloopMax = 10;
+uint32_t devWloopCount(std::string_view arg);
+
 }  // namespace kk

@@ -36,4 +36,16 @@ bool devHostAllowed(std::string_view host, uint32_t port) {
     return true;
 }
 
+uint32_t devWloopCount(std::string_view arg) {
+    while (!arg.empty() && arg.front() == ' ') arg.remove_prefix(1);
+    while (!arg.empty() && arg.back() == ' ') arg.remove_suffix(1);
+    if (arg.empty() || arg.size() > 6) return kWloopDefault;
+    uint32_t n = 0;
+    for (char c : arg) {
+        if (c < '0' || c > '9') return kWloopDefault;
+        n = n * 10 + static_cast<uint32_t>(c - '0');
+    }
+    return std::clamp(n, kWloopMin, kWloopMax);
+}
+
 }  // namespace kk

@@ -4245,6 +4245,7 @@ void run_button_tests();
 void run_cadence_tests();
 void run_audioq_tests();
 void run_mem21_tests();
+void run_mem33_tests();
 
 // ---------------------------------------------------------------- reminder (REM-02)
 
@@ -4815,5 +4816,6 @@ int main(int, char**) {
     run_cadence_tests();
     run_audioq_tests();
     run_mem21_tests();
+    run_mem33_tests();
     return UNITY_END();
 }
