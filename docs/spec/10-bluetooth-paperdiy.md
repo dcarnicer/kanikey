@@ -1013,6 +1013,11 @@ wait for BT-01…BT-04.
 - **M5GFX drift.** 0.3.0 is resolved, not pinned; pin it.
 - **Native scope.** 4× is a bring-up layout; native 960×540 + pack v2 is a
   separate task.
+- **Async DMA present.** Tangocho `462d798` calls `display.waitDMA()` after
+  pushing the canvas, because M5GFX/LovyanGFX 1.3+ push a PSRAM sprite by
+  asynchronous DMA. KaniKey has no `waitDMA()` anywhere (grep 2026-11-22: no hits
+  in `firmware/`, `docs/` or `tools/`). If PD-02 moves the canvas to PSRAM,
+  `present()` must wait for the DMA before the canvas is redrawn.
 
 ---
 

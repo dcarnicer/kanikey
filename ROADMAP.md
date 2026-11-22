@@ -644,6 +644,12 @@ SRS and deck catalog remain intentionally dropped. See
   for SETUP-03 and WK-05.
 - **TNG-08 — Upstream discipline.** Keep Tangocho as an upstream reference and
   cherry-pick HAL/keyboard/display fixes when needed.
+  Checked 2026-11-22: Tangocho `ba3a46d`. Since the base `33a28f6`, the commits
+  touching reused modules are `462d798` (Arduino 3 / M5GFX 0.3.0, already mirrored
+  by MEM-01: rotation 0, bool `isCharging`), `017785e` (FR/PT UI), `2a7922c` (kanji
+  fade-in) and `a78f80a` (v0.7.2 update notice). Nothing to port. M5Unified
+  `96576a1` and M5GFX 0.3.0 are the latest releases. paperdiy-reader's cache patch
+  is identical to ours; its 2 KB TLS records are wolfSSL-only.
 
 ## 9. Technical debt, CI and release
 
@@ -784,6 +790,8 @@ round 2.
 | Review feedback | REV-01, REV-03 | All accepted answers, synonyms, hint line | review (2026-11-19; hardware pending) |
 | Typo policy | REV-02 | WaniKani close-answer acceptance / Strict | review (2026-11-19; hardware pending) |
 | Review options | REV-04, REV-05, REV-06, REV-07, REV-08, REV-09, REV-10, REV-11, REV-12 | Orders, wrong C/A, wrap up, auto-advance, details on wrong, back-to-back, input editing, summary list, minimal header | review (2026-11-19; auto-advance/wrap-up/C/A smokes passed) |
+| Review options (specified 2026-11-22) | REV-13, REV-14 | Mark a correct answer wrong (R13, Off by default); hide Wrap up (R14, shown by default) | todo |
+| Pioarduino 55.03.313 (specified 2026-11-22) | MEM-03 | Arduino 3.3.13 bump, WebServer hardening, `patch_pioarduino_cache.py` check, paperdiy-reader in step | todo |
 | Visual pack split | ONB-01, ONB-02 | Font/radical v2 packs, portal download/upload | review (2026-11-19; portal hardware pending) |
 | Submission policy | SPEED-01 | At session end / Every 5 / Immediately, summary send loop | review (2026-11-19; hardware pending) |
 | Light sleep | SPEED-06 | P5/P6 light sleep, timer/key wake, review deadline | review (2026-11-19; timer wake smoke, measurements pending) |

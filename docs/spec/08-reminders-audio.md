@@ -265,6 +265,15 @@ change; keep `internal_spk = true`. Both share the speaker with AUD-03, whose
 - **Settings:** M6 (autoplay), M7 (voice preference)
 - **Status:** partial (2026-11-20: desktop decoder/playback probe; playback not written)
 
+**Source note (2026-11-22, minimp3).** The vendored `firmware/src/audio/Minimp3.cpp`
+already contains the upstream `minimp3.h` fixes up to 2026-11-17: the ID3v1
+end-of-stream check (`6238eb8`), files shorter than `MAX_FRAME_SYNC_MATCHES`
+(`9f1f7c6`) and the #157 warning guard (`88ff863`). The remaining upstream
+`minimp3.h` changes, `b172fd6` (GCC ≥ 8 guard; no effect with GCC 14) and
+`1428237` (C90 declaration order), are no-ops for this build. Upstream changes
+to `minimp3_ex.h` (for example `48e3a08`) do not apply because that file is not
+vendored.
+
 **Spike result (2026-11-20, desktop cross-compile).** A real clip from the
 official WaniKani API example (`3020-subject-2467.mp3`) is 8,689 B: MPEG-1
 Layer III, 128 kbps, 44.1 kHz, mono, with an ID3v2.4 tag and 0.52 s of audio.

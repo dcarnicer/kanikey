@@ -37,7 +37,7 @@ swallow/close path and the portal/Wi-Fi refusal remain.
 - **Size:** M
 - **Depends on:** ARCH-01, ARCH-02
 - **Touches:** the Settings controller file created by ARCH-01 (today in `firmware/src/app/App.cpp`: state `:189-194`, `kSettingsRows` `:2074`, `setSettingsNote()` `:2076-2079`, `openSettings()` `:2081-2089`, `closeSettings()` `:2090-2106`, `settingsAction()` `:2133-2223`, `settingsKey()` `:2225-2301`, `drawSettings()` `:3140-3183`, `onKey()` `:2395-2439`, `draw()` `:4166-4194`), `firmware/src/app/SettingsScreen.{h,cpp}`, `firmware/src/app/FirmwareScreen.cpp` and `firmwareKey()` (`App.cpp:3661-3703`)
-- **Settings:** reads every entry added by CFG-02 (R1–R12, L1–L6, S1–S5, Y1–Y3, P1–P6, M1–M7) plus the Account and System actions
+- **Settings:** reads every entry added by CFG-02 (R1–R14, L1–L6, S1–S5, Y1–Y3, P1–P6, M1–M7) plus the Account and System actions
 
 **Problem / goal.** Settings is one flat list of 13 rows (`drawSettings()`, `App.cpp:3140-3183`) driven by `switch (gSettingsIndex)` in `settingsAction()` (`:2133`) and `settingsKey()` (`:2225`). Enter cycles a hardcoded preset array and there is no level between "menu" and "change value"; the bottom line only carries transient notes. CFG-02 grows the list to ~40 rows, which no longer fits one screen. Worse, the destructive rows are reachable from Pause › Settings mid-review: only Setup portal checks `gReviewActive` (`:2187-2189`), while Clear cache (`:2211-2216`), Sign out (`:2217-2220`) and Firmware install (`:3687-3700`) do not.
 
@@ -70,7 +70,7 @@ swallow/close path and the portal/Wi-Fi refusal remain.
 - **Size:** M
 - **Depends on:** ARCH-02
 - **Touches:** `firmware/src/wk/SettingsRegistry.cpp` (the tables; ARCH-02 creates it with today's entries and `wk/SettingsModel` with the types and functions) and `firmware/src/platform/DeviceSettings.{h,cpp}` for storage: keys `:13-21`, defaults `:23-31`, load `:33-54`, `saveInt()` `:56-62`, setters `:114-173`), `firmware/test/test_wk/test_wk.cpp`
-- **Settings:** adds R2–R12 except R4 (migrated), L2–L6, S1–S5, Y1–Y3, P5–P6, M1–M7; keeps R1, R4, L1 and P1–P4 under their existing keys
+- **Settings:** adds R2–R14 except R4 (migrated), L2–L6, S1–S5, Y1–Y3, P5–P6, M1–M7; keeps R1, R4, L1 and P1–P4 under their existing keys
 
 **Problem / goal.** Settings are scattered across typed getters (`DeviceSettings.h:23-38`, `.cpp:13-31`) and hardcoded preset arrays and labels inside `settingsAction()` (`App.cpp:2133-2223`) and `drawSettings()` (`:3144-3162`). Nothing states label, choices, default, storage key and owner in one place: `order` means meaning-first while `revsize` means review batch, and `order` collides with the new review-order setting. The ~30 options in this brief would repeat that pattern, and a wrong default or a 16-character NVS key would only show up on the device.
 
@@ -104,6 +104,8 @@ The tables below are the registry (one per section; `When` is `live`, or `live (
 | R10 | Header info | SRS+accuracy / Minimal | SRS+accuracy | `rv.header` | live | REV-12 |
 | R11 | Prioritize critical | Off / On | Off | `rv.critical` | live (next session) | STUDY-02 |
 | R12 | Submit reviews | At session end / Every 5 / Immediately | At session end | `rv.submit` | live (next session) | SPEED-01 (done) |
+| R13 | Mark correct as wrong | Off / On | Off | `rv.markwr` | live | REV-13 |
+| R14 | Wrap up in pause | Shown / Hidden | Shown | `rv.nowrap` | live | REV-14 |
 
 **Lessons**
 
