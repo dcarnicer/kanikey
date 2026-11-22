@@ -738,6 +738,7 @@ void paperTimerWake(uint32_t now) {
 enum class BootState : uint8_t {
     NoSd,
     NoPack,
+    WrongDevice,  // STO-03: the card's credentials were saved on another device
     NoToken,
     NoWifi,
     NotSynced,
@@ -753,7 +754,8 @@ enum class BootState : uint8_t {
 BootState bootState() {
     if (!state().storage.gSdOk) return BootState::NoSd;
     if (!state().storage.gFontPack.ready()) return BootState::NoPack;
-    if (!kk::DevToken::has()) return BootState::NoToken;
+    if (!kk::DevToken::has())
+        return kk::credentialsWrongDevice() ? BootState::WrongDevice : BootState::NoToken;
     if (!kk::DevWifi::hasSaved()) return BootState::NoWifi;
     if (state().sync.gSyncing) return BootState::Syncing;
     if (state().sync.gSyncIssue == SyncIssue::Auth) return BootState::AuthError;
@@ -785,6 +787,13 @@ void drawBoot() {
             title = "Pack missing";
             line1 = pickHint("Press Enter to download it", "Hold A to download it");
             line2 = "from the setup page";
+            action = pickHint("Enter: setup", "hold A: setup");
+            break;
+        case BootState::WrongDevice:
+            // Shown once per boot; the card file is kept until new credentials are saved.
+            title = "Credentials are from another device";
+            line1 = pickHint("Set up the token and Wi-Fi again", "Set up the token and Wi-Fi");
+            line2 = "The card file stays until you save";
             action = pickHint("Enter: setup", "hold A: setup");
             break;
         case BootState::NoToken:
@@ -863,6 +872,7 @@ void drawBoot() {
     view.line2 = line2;
     view.action = action;
     view.warn = st == BootState::NoSd || st == BootState::NoPack ||
+                st == BootState::WrongDevice ||
                 st == BootState::AuthError || st == BootState::Forbidden ||
                 st == BootState::RateLimited || st == BootState::ServerError ||
                 st == BootState::Failed;

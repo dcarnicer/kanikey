@@ -42,6 +42,10 @@ constexpr const char* kSettingsPath = "/kanikey/settings.json";
 constexpr const char* kSettingsTmp = "/kanikey/settings.tmp";
 constexpr const char* kSettingsBak = "/kanikey/settings.bak";
 constexpr const char* kSettingsBad = "/kanikey/settings.bad";
+// Credentials (STO-03): the WaniKani token and the saved Wi-Fi network, obfuscated.
+constexpr const char* kCredentialsPath = "/kanikey/credentials.json";
+constexpr const char* kCredentialsTmp = "/kanikey/credentials.tmp";
+constexpr const char* kCredentialsBak = "/kanikey/credentials.bak";
 
 // The filesystem of every state store: the microSD card.
 fs::FS& stateFs();

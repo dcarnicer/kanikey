@@ -1,7 +1,8 @@
 #pragma once
-// Wi-Fi credentials and station helpers: the saved network in NVS namespace
-// "net", blocking scans for the on-device setup list, and a non-saving join
-// used before new credentials are committed. The password never reaches a log.
+// Wi-Fi credentials and station helpers: the saved network on the card (STO-03,
+// /kanikey/credentials.json, see platform/DevToken), blocking scans for the
+// on-device setup list, and a non-saving join used before new credentials are
+// committed. The password never reaches a log.
 #include <Arduino.h>
 
 #include "wk/WifiSetup.h"
@@ -12,8 +13,9 @@ class DevWifi {
 public:
     static bool hasSaved();
     static String savedSsid();  // "" when none is saved
-    // Development helper: store the network in NVS namespace "net" (the same
-    // namespace Tangocho uses). The password is never logged.
+    // Saves the network on the card, keeping the token. False when the SSID or
+    // password is invalid, when there is no card, or when the write fails. The
+    // password is never logged.
     static bool saveCredentials(const String& ssid, const String& pass);
     // Joins the saved network, blocking until connected or `timeoutMs`.
     static bool connect(uint32_t timeoutMs = 30000);
@@ -32,5 +34,10 @@ public:
     static int rssi();
     static bool connected();
 };
+
+// STO-04 migration only: reads the network from the pre-STO-03 NVS namespace
+// "net" (keys "ssid" and "pass"; Tangocho uses the same namespace). Read-only;
+// never called by normal operation. False when no SSID is stored.
+bool devWifiReadNvsForMigration(String* ssid, String* pass);
 
 }  // namespace kk
