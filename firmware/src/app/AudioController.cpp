@@ -16,6 +16,7 @@
 #include "platform/WkClient.h"
 #include "platform/DeviceSettings.h"
 #include "platform/DevToken.h"
+#include "wk/AudioKeepAlive.h"
 #include "wk/AudioQueue.h"
 
 namespace kk::app {
@@ -128,6 +129,15 @@ DrainResult drainOne(bool screenIdle, uint32_t spacingMs, uint32_t handshakeSec)
     if (!kk::audioDrainAllowed(drainStateNow(screenIdle, sinceAttempt, spacingMs)))
         return DrainResult::NotReady;
 
+    // MEM-30: a clip that reuses the burst's live connection needs no handshake,
+    // so it takes the smaller heap rule (wk/AudioKeepAlive). Decided by URL here,
+    // before any download, and the same connection is then used by the fetch.
+    const bool reuse = kk::audioCacheWillReuse(gQueue.front().url);
+    const auto heapOk = [reuse](size_t largest, size_t total) {
+        return reuse ? kk::audioReuseHeapOk(largest, total)
+                     : kk::audioDrainHeapOk(largest, total);
+    };
+
     const bool savedFree = state().ui.gFreeCanvasForRequest;
     state().ui.gFreeCanvasForRequest = true;
     requestBefore();
@@ -136,14 +146,14 @@ DrainResult drainOne(bool screenIdle, uint32_t spacingMs, uint32_t handshakeSec)
     // Home does not need the review batch in RAM (a review reloads it from the
     // card), and a fresh 20-item batch kept the largest block at ~41 KB on
     // hardware. Put it on disk before giving up on the heap.
-    if (!kk::audioDrainHeapOk(largest, total) && screenIdle &&
+    if (!heapOk(largest, total) && screenIdle &&
         (!state().cache.gBatch.subjects.empty() || !state().cache.gBatch.assignments.empty())) {
         evictCachedBatch(true);
         largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         total = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     }
     DrainResult result = DrainResult::Refused;
-    if (!kk::audioDrainHeapOk(largest, total)) {
+    if (!heapOk(largest, total)) {
         gDrainRefused = true;
         Serial.printf("[audio] drain waits for heap: largest %u, free %u\n",
                       static_cast<unsigned>(largest), static_cast<unsigned>(total));
@@ -261,16 +271,25 @@ size_t drainInline(AudioClipStep beforeClip = nullptr) {
     const size_t total = gQueue.size();
     size_t tried = 0;
     size_t stored = 0;
-    while (!gQueue.empty()) {
-        const uint32_t elapsed = millis() - start;
-        if (elapsed >= kInlineDrainBudgetMs) break;
-        if (beforeClip && !beforeClip(tried, total)) break;
-        const uint32_t left = std::max<uint32_t>(2, (kInlineDrainBudgetMs - elapsed) / 1000);
-        const DrainResult result = drainOne(/*screenIdle=*/true, /*spacingMs=*/0, left);
-        if (result == DrainResult::Stored) ++stored;
-        if (result != DrainResult::Stored && result != DrainResult::Failed) break;
-        ++tried;
+    {
+        // MEM-30: one TLS connection for the clips of this drain. The block is the
+        // burst: its guard closes the connection when the block ends, before the
+        // canvas comes back below. The loop has no return, so every exit reaches it.
+        kk::AudioCacheBurst burst;
+        while (!gQueue.empty()) {
+            const uint32_t elapsed = millis() - start;
+            if (elapsed >= kInlineDrainBudgetMs) break;
+            if (beforeClip && !beforeClip(tried, total)) break;
+            const uint32_t left = std::max<uint32_t>(2, (kInlineDrainBudgetMs - elapsed) / 1000);
+            const DrainResult result = drainOne(/*screenIdle=*/true, /*spacingMs=*/0, left);
+            if (result == DrainResult::Stored) ++stored;
+            if (result != DrainResult::Stored && result != DrainResult::Failed) break;
+            ++tried;
+        }
     }
+    // The canvas is restored once, now that the TLS heap is freed. drainOne's own
+    // requestAfter() did nothing inside the burst.
+    requestAfter();
     return stored;
 }
 
@@ -417,8 +436,7 @@ size_t audioQueueSessionClips(const std::vector<kk::Subject>& subjects) {
 }
 
 size_t audioDrainQueued(AudioClipStep beforeClip) {
-    return drainInline(beforeClip);
-    state().display.gDirty = true;
+    return drainInline(beforeClip);  // drainOne() sets gDirty for each clip it tried
 }
 
 }  // namespace kk::app

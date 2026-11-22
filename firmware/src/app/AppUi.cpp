@@ -31,6 +31,7 @@
 #include "app/ReviewController.h"
 #include "app/ReviewScreens.h"
 #include "app/SettingsController.h"
+#include "platform/AudioCache.h"
 #include "app/SettingsScreen.h"
 #include "app/SetupController.h"
 #include "app/SetupScreen.h"
@@ -276,6 +277,8 @@ void requestAfter() {
     // While a keep-alive sequence is open its session restores the canvas
     // once, at wkSessionEnd(), instead of after every request.
     if (kk::wkSessionActive()) return;
+    // An audio burst (an inline clip drain) restores it once, after its connection is closed.
+    if (kk::audioCacheBurstActive()) return;
     // Keep the flag when allocation still fails, so the next request retries
     // exactly like the old per-request hook did.
     if (ensureCanvas()) gCanvasReleasedForRequest = false;
