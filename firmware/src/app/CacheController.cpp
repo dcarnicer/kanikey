@@ -469,9 +469,16 @@ bool mountSd() {
 bool remountCard() {
     if (!state().storage.gSdOk) {
         state().storage.gSdOk = mountSd();
-        // The packs were closed when the card was lost (storageRecheckAfterWriteFailure).
-        // Open them as boot does, without the CRC pass; an explicit check still runs.
-        if (state().storage.gSdOk) openGlyphPacks(false);
+        if (state().storage.gSdOk) {
+            // The packs were closed when the card was lost (storageRecheckAfterWriteFailure).
+            // Open them as boot does, without the CRC pass; an explicit check still runs.
+            openGlyphPacks(false);
+            // STO-02: without the card the settings ran on defaults. Read them from
+            // /kanikey/settings.json and apply the brightness and time zone, as boot does.
+            kk::settingsLoadFromCard();
+            tgc::board::setBrightness(kk::settingsBrightness());
+            kk::settingsApplyTimeZone();
+        }
     }
     state().storage.gFsOk = kk::stateFsReady();
     if (state().storage.gFsOk) {
