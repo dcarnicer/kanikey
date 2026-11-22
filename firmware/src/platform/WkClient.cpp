@@ -6,6 +6,7 @@
 #include <esp_heap_caps.h>
 #include <time.h>
 
+#include "platform/HeapMark.h"
 #include "platform/RootCerts.h"
 #include "Version.h"
 #include "wk/DevOverrides.h"
@@ -172,6 +173,7 @@ Attempt performRequest(WiFiClientSecure& client, const String& method, const Str
             Serial.printf("[http] dev host %s:%u, certificate check off\n", endpoint.host,
                           static_cast<unsigned>(endpoint.port));
 #endif
+        kk::devHeapMark("tls wk");
         if (!client.connect(endpoint.host, endpoint.port)) {
             char err[80] = "";
             r.tlsError = client.lastError(err, sizeof err);

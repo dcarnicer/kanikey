@@ -53,6 +53,7 @@
 #include "platform/DevToken.h"
 #include "platform/DevWifi.h"
 #include "platform/GlyphPack.h"
+#include "platform/HeapMark.h"
 #include "platform/JournalStore.h"
 #include "platform/OutboxStore.h"
 #include "platform/Ota.h"
@@ -67,6 +68,7 @@
 #include "platform/WkReviewStatistics.h"
 #include "platform/WkSrsCounts.h"
 #include "wk/AnswerChecker.h"
+#include "wk/DevOverrides.h"
 #include "wk/IdSample.h"
 #include "wk/LessonOrder.h"
 #include "wk/LessonQuiz.h"
@@ -701,6 +703,52 @@ void showRadicalTest() {
     drawRadicalTestScreen(d, state().storage.gFontPack, state().storage.gRadicalPack, view);
     d.endWrite();
     present();
+}
+
+// MEM-33: `wloop [n]` joins the saved network the way the app does, marks the
+// heap, turns Wi-Fi off the way the app does, waits 500 ms and marks again.
+// The figures after each off print at the end, so a growing residue shows up.
+void wloopSerialCommand(const String& line) {
+    const Screen base = kk::screenBase(state().screen);
+    if (state().sync.gSyncing || state().sync.gSyncJob.active || kk::wkSessionActive() ||
+        base == Screen::Sync || base == Screen::Setup || base == Screen::Review ||
+        base == Screen::ReviewSummary || base == Screen::LessonCard ||
+        base == Screen::LessonQuiz) {
+        Serial.println("[wloop] refused: a sync, review or lesson session is open");
+        return;
+    }
+    if (!kk::DevWifi::hasSaved()) {
+        Serial.println("[wloop] no saved network: use w <ssid>|<password>");
+        return;
+    }
+    String arg = line.substring(5);
+    arg.trim();
+    const uint32_t cycles = kk::devWloopCount(std::string_view(arg.c_str(), arg.length()));
+    Serial.printf("[wloop] %u cycles on \"%s\"\n", static_cast<unsigned>(cycles),
+                  kk::DevWifi::savedSsid().c_str());
+    uint32_t freeAfter[kk::kWloopMax] = {};
+    uint32_t largestAfter[kk::kWloopMax] = {};
+    uint32_t done = 0;
+    for (uint32_t i = 0; i < cycles; ++i) {
+        if (!kk::DevWifi::connect(15000)) {
+            Serial.printf("[wloop] cycle %u: join failed, stopping\n", static_cast<unsigned>(i + 1));
+            break;
+        }
+        kk::devHeapMark("wloop on");
+        kk::DevWifi::disconnect();
+        delay(500);
+        kk::devHeapMark("wloop off");
+        freeAfter[i] = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+        largestAfter[i] = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        done = i + 1;
+    }
+    for (uint32_t i = 0; i < done; ++i)
+        Serial.printf("[wloop] cycle %u: after off free %u largest %u\n",
+                      static_cast<unsigned>(i + 1), static_cast<unsigned>(freeAfter[i]),
+                      static_cast<unsigned>(largestAfter[i]));
+    Serial.printf("[wloop] done: %u of %u cycles\n", static_cast<unsigned>(done),
+                  static_cast<unsigned>(cycles));
+    snprintf(state().ui.gNetLine, sizeof state().ui.gNetLine, "NET: off");
 }
 #endif
 
@@ -1438,6 +1486,9 @@ void handleSerial() {
         } else if (state().ui.gSerialLine == "cue" || state().ui.gSerialLine.startsWith("cue ")) {
             // REM-03 dev check: `cue <name>` plays one cue, `cue vol <level>` sets its level.
             cueSerialCommand(state().ui.gSerialLine);
+        } else if (state().ui.gSerialLine == "wloop" || state().ui.gSerialLine.startsWith("wloop ")) {
+            // MEM-33 check: `wloop [n]` joins and leaves the saved Wi-Fi n times (default 3, 1..10).
+            wloopSerialCommand(state().ui.gSerialLine);
         } else if (state().ui.gSerialLine.startsWith("R")) {
             String arg = state().ui.gSerialLine.substring(1);
             arg.trim();
@@ -1458,7 +1509,7 @@ void handleSerial() {
 #endif
         } else if (!state().ui.gSerialLine.isEmpty()) {
 #ifdef KANIKEY_DEV
-            Serial.printf("[kk] commands: w=wifi w <ssid>|<pass> t=tls u=user m=summary b=batch v=review l=lessons g=page-right <=page-left j=lesson-select D=review-detail Q=lesson-quiz y<text> e=enter q=quit d=wifi-off o=outbox f=flush x=test-queue z=clear J=attention-outbox Y=clear-rollback C=dev-cache X=clear-cache K <keys>=type R<id>=radical U <url>=manifest F=firmware-check I=firmware-install V=firmware-screen k <token> c=clear h=heap hh=heap-blocks i=pack S=asset-server p=picture s=scan r=restart up <bytes> <path>=sd-upload T=dev-token L=radical-lesson E=zero-due H=drop-batch A<code>=fake-start B=bad-pack-crc O=force-battery Z=light-sleep-test Z<s>=sleep G<n>=key-storm n=test-tone a=audio-cache rem <s> [n]=timer-wake-probe rem=probe-log rem tone=tone-heap cap <bytes>=body-cap (0 off) devhost <host> <port>|off=send-requests-to-host fs=littlefs-usage remind <s>=reminder-wake remind=reminder-log cue <chime|correct|wrong|end>=sound-cue cue vol <low|med|high>=cue-level\n");
+            Serial.printf("[kk] commands: w=wifi w <ssid>|<pass> t=tls u=user m=summary b=batch v=review l=lessons g=page-right <=page-left j=lesson-select D=review-detail Q=lesson-quiz y<text> e=enter q=quit d=wifi-off o=outbox f=flush x=test-queue z=clear J=attention-outbox Y=clear-rollback C=dev-cache X=clear-cache K <keys>=type R<id>=radical U <url>=manifest F=firmware-check I=firmware-install V=firmware-screen k <token> c=clear h=heap hh=heap-blocks i=pack S=asset-server p=picture s=scan r=restart up <bytes> <path>=sd-upload T=dev-token L=radical-lesson E=zero-due H=drop-batch A<code>=fake-start B=bad-pack-crc O=force-battery Z=light-sleep-test Z<s>=sleep G<n>=key-storm n=test-tone a=audio-cache rem <s> [n]=timer-wake-probe rem=probe-log rem tone=tone-heap cap <bytes>=body-cap (0 off) devhost <host> <port>|off=send-requests-to-host fs=littlefs-usage remind <s>=reminder-wake remind=reminder-log cue <chime|correct|wrong|end>=sound-cue cue vol <low|med|high>=cue-level wloop [n]=wifi-join-off-cycles\n");
 #else
             Serial.printf("[kk] commands: h=heap i=pack S=asset-server p=picture r=restart n=test-tone a=audio-cache up <bytes> <path>=sd-upload\n");
 #endif

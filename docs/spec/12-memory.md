@@ -293,7 +293,7 @@ or over 2 KB. `h` after a lesson fetch and an OTA check is the proof for 16 KB.
 | MEM-30 | One TLS connection per audio drain (HTTP/1.1 keep-alive, `Content-Length`), and per OTA download sequence, instead of a handshake per clip/request. | N−1 handshake peaks per drain | low |
 | MEM-31 | Per-host CA set (parse only the roots a host chains to) or the IDF certificate bundle (policy change: trusts the bundle's roots). | most of the transient CA parse per handshake | low–med |
 | MEM-32 | Wi-Fi policy: keep the link up during a review session, off after an idle timeout on Home (after the sync and the clip drain); end the WkClient session and reset its clients before `WIFI_OFF`; store channel/BSSID for a fast rejoin. | total free (not the largest block) and power | med |
-| MEM-33 | Measurement hooks (dev): heap free/largest right before each TLS `connect` (after the canvas release), and around `WiFi.mode(WIFI_STA)`/`begin`/connected; repeat join/off three times to see whether the residue grows. | data for MEM-02/32 | none |
+| MEM-33 | **Done (host build); device run pending.** Measurement hooks (dev): heap free/largest right before each TLS `connect` (after the canvas release), and around `WiFi.mode(WIFI_STA)`/`begin`/connected/off; `wloop [n]` repeats the join/off cycle (default 3) and prints the figures per cycle. Tags and usage in dev-tools §2.6. | data for MEM-02/32 | none |
 
 ### Not recommended
 

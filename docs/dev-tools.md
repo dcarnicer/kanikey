@@ -136,6 +136,38 @@ The procedures are in [`spec/08-reminders-audio.md`](spec/08-reminders-audio.md)
 The firmware README serial table covers the rest: `h`, `i`, `p`, `S`, `up`, `w`,
 `t`, `u`, `k`, `o`, `f`, `J`, `C`, `U`, `F`, `I`, `V`, `Y` and more.
 
+### 2.6 `[heap]` marks and `wloop [n]` (MEM-33)
+
+Heap marks print on the dev image only, in the form
+`[heap] <tag> free <n> largest <n> min <n>`. They use the internal 8-bit heap,
+the same figures as `h`. With `KANIKEY_DEV` undefined they compile to nothing.
+
+| Tag | When it prints |
+|-----|----------------|
+| `tls wk` | before each WaniKani TLS `connect` (`WkClient`) |
+| `tls audio` | before the clip download TLS `connect` (`AudioCache`) |
+| `tls ota` | before the firmware manifest/image TLS `connect` (`Ota`, HTTPS only) |
+| `wifi sta` | before the first `WiFi.mode(WIFI_STA)` of a join (`DevWifi`) |
+| `wifi begin` | after each `WiFi.begin` of a join |
+| `wifi up` | when a join reaches `WL_CONNECTED` |
+| `wifi off` | after `DevWifi::disconnect()`, the app's Wi-Fi off path |
+
+The setup portal's AP mode is not marked.
+
+`wloop [n]` repeats the app's join and off path `n` times (default 3, clamped to
+1..10; any other argument also gives 3). Each cycle joins the saved network with
+a 15 s timeout, marks `wloop on`, turns Wi-Fi off, waits 500 ms, marks
+`wloop off`, and records free and largest. The per-cycle lines print at the end:
+
+```
+[wloop] cycle 1: after off free N largest N
+```
+
+A residue that grows from cycle to cycle shows up as falling figures. The
+command refuses while a sync, a review or lesson session, or the setup portal
+is open, and it stops at the first failed join. It needs a saved network
+(`w <ssid>|<password>` first).
+
 ---
 
 ---

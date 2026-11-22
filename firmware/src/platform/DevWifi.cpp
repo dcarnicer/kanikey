@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "platform/HeapMark.h"
+
 namespace kk {
 
 namespace {
@@ -64,6 +66,7 @@ bool joinNetwork(const String& ssid, const String& pass, uint32_t timeoutMs,
     Serial.printf("[wifi] joining \"%s\"\n", ssid.c_str());
     WiFi.persistent(false);
     WiFi.setAutoReconnect(false);
+    kk::devHeapMark("wifi sta");
     WiFi.mode(WIFI_STA);
 
     // The first join after a cold boot sometimes sits in WL_DISCONNECTED until
@@ -80,6 +83,7 @@ bool joinNetwork(const String& ssid, const String& pass, uint32_t timeoutMs,
             WiFi.mode(WIFI_STA);
         }
         WiFi.begin(ssid.c_str(), pass.length() ? pass.c_str() : nullptr);
+        kk::devHeapMark("wifi begin");
         const uint32_t t0 = millis();
         while (WiFi.status() != WL_CONNECTED && millis() - t0 < perAttempt) {
             delay(100);
@@ -91,6 +95,7 @@ bool joinNetwork(const String& ssid, const String& pass, uint32_t timeoutMs,
         last = WiFi.status();
         elapsed = last != WL_CONNECTED;
         if (last == WL_CONNECTED) {
+            kk::devHeapMark("wifi up");
             Serial.printf("[wifi] connected in %u ms (attempt %d), ip %s, rssi %d dBm\n",
                           static_cast<unsigned>(millis() - t0), attempt + 1,
                           WiFi.localIP().toString().c_str(), WiFi.RSSI());
@@ -191,6 +196,7 @@ size_t DevWifi::scan(kk::WifiNetwork* out, size_t max) {
 void DevWifi::disconnect() {
     WiFi.disconnect(true);
     WiFi.mode(WIFI_OFF);
+    kk::devHeapMark("wifi off");
 }
 
 String DevWifi::ip() { return WiFi.localIP().toString(); }

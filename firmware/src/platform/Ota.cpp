@@ -1,6 +1,8 @@
 // Firmware updates over the air; see Ota.h and docs/ota.md.
 #include "platform/Ota.h"
 
+#include "platform/HeapMark.h"
+
 #include <Preferences.h>
 #include <SD.h>
 #include <Update.h>
@@ -168,6 +170,7 @@ FetchStatus request(const String& startUrl, long* contentLength, int* httpCode, 
             // sets the connect and socket timeouts. The 2.x setTimeout(seconds)
             // is gone, and on 3.x it resolves to Stream::setTimeout (ms).
             secure->setConnectionTimeout(timeoutMs);
+            kk::devHeapMark("tls ota");
             client = secure.get();
         } else {
             plain.reset(new WiFiClient());

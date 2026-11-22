@@ -9,6 +9,7 @@
 #include <ctime>
 
 #include "Version.h"
+#include "platform/HeapMark.h"
 #include "platform/RootCerts.h"
 #include "wk/Crc32.h"
 
@@ -142,6 +143,7 @@ bool downloadClip(fs::FS& sd, const AudioEntry& entry, const String& url, uint32
     WiFiClientSecure client;
     client.setCACert(tgc::kRootCaPem);
     client.setHandshakeTimeout(handshakeSec);
+    kk::devHeapMark("tls audio");
     if (!client.connect(host.c_str(), 443)) {
         if (error) *error = "audio connect";
         return false;
