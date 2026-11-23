@@ -30,9 +30,19 @@ bool mountSd();
 // is saved first when it holds unsaved reviews, and it is never replaced by the
 // card's copy unless it is empty. Returns the card state (gSdOk).
 bool remountCard();
-// STO-05: a state write failed (stateTakeWriteFailure). If the card is gone the
-// state stores go off and the removal notice shows; the reviews stay in RAM.
+// STO-05: the kk::stateNoteWriteFailure() hook. Turns gSdOk and gFsOk off at
+// once, so the writes after a failed one skip the card instead of waiting on
+// it. It does not touch the card; the loop re-check below decides.
+void storageWriteFailed();
+// STO-05: a state write failed (stateTakeWriteFailure). If the card answers, the
+// flags come back; if it is gone the state stores go off and the removal notice
+// shows; the reviews stay in RAM.
 void storageRecheckAfterWriteFailure();
+// STO-05: the card check before a session (reviews, lessons) and on Enter at
+// Home. A card the app lost is mounted again; a card it still holds is probed,
+// because a pulled card is seen only by a failed access. True when the state
+// store is ready.
+bool storageCheckCard();
 bool cacheIsStale();
 void cacheStatusLine(char* out, size_t n);
 

@@ -1645,3 +1645,49 @@ LittleFS state until the card is mounted. A device whose outbox move failed
 does not send those reviews until the next successful mount. The notes that
 said "until STO-04 ships" in the STO-02 and STO-03 entries are now resolved.
 
+
+---
+
+## 2026-11-23 — STO-05: a failed card write turns the card off at once; a session start checks the card
+
+**Decision:** the first failed card write turns `gSdOk` and `gFsOk` off right
+away. The `kk::stateNoteWriteFailure()` hook does this (`storageWriteFailed()`),
+and it does not touch the card. The loop then re-checks the card. If the card
+answers, the flags come back and the log shows
+`[sd] write failed; card still present`. If it does not answer, the card is
+released and the removal notice shows. Every session start (reviews, lessons)
+and Enter on Home with nothing due call `storageCheckCard()`. It mounts a card
+the app has lost again, which saves the RAM outbox first, and probes a card the
+app still holds. `Enter` on the `No SD card` notice does the same check
+(`retryBoot()` when there is no summary yet), so Home stops showing
+`No SD card` as soon as a card put back is mounted. Other keys only close the
+notice. The subjects cache and the audio cache (index and clips) now report
+their failed writes too.
+
+**Why:** on the 2026-11-23 device run a card pulled on Home went unseen.
+Nothing touches the card on an idle Home, so the gate still read the old
+`gFsOk`, and Enter started a review on the pulled card. Every access then waited
+about 0.5 s per retry. One failed open took 3.5 to 11 s, and the review start
+took 61 s before `[sd] card gone`. In that time the journal, the audio index,
+the snapshot, the subjects cache and three clips (three TLS handshakes) all
+failed one after the other. The re-check ran only on the next loop, so the whole
+call chain paid for every write. A card lost while the app had a summary could
+also never come back: `retryBoot()` returns at once when there is a summary,
+and the session gates refused without trying a mount.
+
+**Rules:**
+- The hook only clears flags. The probe, the pack close and `SD.end()` stay in
+  the loop re-check, outside the save that failed.
+- `remountCard()` settles a pending failure first. Until the re-check runs, the
+  driver still holds the card, and `SD.begin()` would return at once without
+  probing the slot.
+- A write that fails for another reason (a full card) costs one probe and brings
+  the flags back.
+- A migration write that fails at boot or on a remount is settled right after
+  the migration step, so the packs, the settings and the return value see the
+  real card state.
+
+**Implications:** a card pulled during a session still costs a few seconds on
+the first failed write. That is the driver's own retry, and this change does not
+alter it. Every write after that skips the card. A session start on a pulled
+card costs one probe (about 0.5 s) and shows `Reviews need the SD card.`

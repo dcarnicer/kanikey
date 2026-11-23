@@ -380,6 +380,10 @@ void onKeyImpl(const KeyEvent& e) {
     if (e.down && e.key == Key::Enter) {
         if (underBase == Screen::Home && state().session.gHaveSummary) {
             if (state().session.gSummary.dueReviews(effectiveNow()) == 0) {
+                // STO-05: Enter on Home brings a card back that was put in again,
+                // which saves the reviews held in RAM. startReview() does the
+                // same check when reviews are due.
+                if (!state().storage.gFsOk) storageCheckCard();
                 // Nothing due: no network call, just the next time. Refresh it
                 // first: answering the last due item leaves state().session.gNextReview at "now".
                 applySummary(effectiveNow());
@@ -1224,6 +1228,9 @@ void setup() {
                                                                          MALLOC_CAP_8BIT)));
     Serial.printf("[kk] keyboard: %s\n", tgc::board::hasKeyboard() ? "yes" : "no");
 
+    // STO-05: a failed card write turns the card flags off at once, so the
+    // writes after it skip the card until the loop re-checks it.
+    kk::stateSetWriteFailureHook(storageWriteFailed);
     state().storage.gSdOk = mountSd();
     // STO-04: the one-time migration runs on the first mount of the card, before
     // the settings and the store loads read anything. It mounts LittleFS only for
@@ -1231,6 +1238,9 @@ void setup() {
     kk::StateMigrationReport migration;
     kk::stateMigrateOnMount(&migration);
     if (migration.outboxFailed) outboxMigrateNotice();
+    // STO-05: a failed migration write turned the card flags off; settle it now,
+    // before the packs and the stores below read the flags.
+    if (state().storage.gCardSuspect) storageRecheckAfterWriteFailure();
     // STO-02: the settings are read once from /kanikey/settings.json now the card
     // is mounted; the brightness, timings and time zone apply from them.
     kk::settingsLoadFromCard();

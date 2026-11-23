@@ -808,7 +808,9 @@ void startReview() {
     }
     audioStop();
     // STO-05: the reviews are saved on the card; without it nothing may start.
-    if (kk::sessionStartNotice(state().storage.gFsOk) == kk::StorageNotice::NoCard) {
+    // The check mounts a card that was put back and probes one the app still
+    // holds, since a pulled card is not seen until something touches it.
+    if (kk::sessionStartNotice(storageCheckCard()) == kk::StorageNotice::NoCard) {
         noCardNotice("Reviews need the SD card.");
         return;
     }

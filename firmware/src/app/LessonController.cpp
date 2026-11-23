@@ -997,7 +997,8 @@ void releaseLessonData() {
 
 void startLessons() {
     // STO-05: lessons are journaled on the card; without it nothing may start.
-    if (kk::sessionStartNotice(state().storage.gFsOk) == kk::StorageNotice::NoCard) {
+    // storageCheckCard() mounts a card put back and probes a held one.
+    if (kk::sessionStartNotice(storageCheckCard()) == kk::StorageNotice::NoCard) {
         noCardNotice("Lessons need the SD card.");
         return;
     }

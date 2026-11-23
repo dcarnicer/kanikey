@@ -468,6 +468,11 @@ bool mountSd() {
 }
 
 bool remountCard() {
+    // A write failed in this loop and the flags are off, but the driver still
+    // holds the card, so SD.begin() below would return at once without probing
+    // the slot. Settle that first: it either brings the flags back or releases
+    // the card.
+    if (state().storage.gCardSuspect) storageRecheckAfterWriteFailure();
     kk::StateMigrationReport migration;
     if (!state().storage.gSdOk) {
         state().storage.gSdOk = mountSd();
@@ -479,6 +484,10 @@ bool remountCard() {
             // settings reload and the outbox decision below, as at boot.
             kk::stateMigrateOnMount(&migration);
             if (migration.outboxFailed) outboxMigrateNotice();
+            // A failed migration write turned the flags off (storageWriteFailed).
+            // Settle it now, outside that write, so the rest of the remount and
+            // its return value see the real card state.
+            if (state().storage.gCardSuspect) storageRecheckAfterWriteFailure();
             // STO-02: without the card the settings ran on defaults. Read them from
             // /kanikey/settings.json and apply the brightness and time zone, as boot does.
             kk::settingsLoadFromCard();
@@ -513,26 +522,74 @@ bool remountCard() {
     return state().storage.gSdOk;
 }
 
-void storageRecheckAfterWriteFailure() {
-    if (kk::stateFsReady()) {
-        // The card answers, so the write failed for another reason. The outbox
-        // stays unsaved; the next save or remount retries it.
-        Serial.println("[sd] write failed; card still present");
-        return;
-    }
-    const bool wasReady = state().storage.gFsOk;
-    state().storage.gFsOk = false;
-    state().storage.gSdOk = false;
+namespace {
+
+// The card is gone: the state stores go off and the driver lets the card go.
+// `notice` shows the removal notice when the store was ready before; a session
+// start shows its own "needs the SD card" notice instead.
+void storageCardLost(bool wasReady, bool notice) {
+    StorageState& s = state().storage;
+    s.gFsOk = false;
+    s.gSdOk = false;
+    s.gCardSuspect = false;
     // The pack handles are files on the card: close them before the driver is
     // released, so no read touches a dead handle. A closed pack draws its
     // "no pack" fallback (GlyphPack::ready() is false).
-    state().storage.gFontPack.close();
-    state().storage.gRadicalPack.close();
+    s.gFontPack.close();
+    s.gRadicalPack.close();
     kk::stateReleaseCard();
     Serial.println("[sd] card gone; reviews stay in RAM until it is back");
-    if (kk::cardChangeNotice(wasReady, false) == kk::StorageNotice::CardRemoved)
+    if (notice && kk::cardChangeNotice(wasReady, false) == kk::StorageNotice::CardRemoved)
         cardRemovedNotice();
     state().display.gDirty = true;
+}
+
+}  // namespace
+
+void storageWriteFailed() {
+    StorageState& s = state().storage;
+    // No card was in use: nothing to suspend, and a second failure in the same
+    // chain keeps the first one's gSuspectFsOk.
+    if (!s.gSdOk && !s.gFsOk) return;
+    s.gSuspectFsOk = s.gFsOk;
+    s.gCardSuspect = true;
+    s.gSdOk = false;
+    s.gFsOk = false;
+}
+
+void storageRecheckAfterWriteFailure() {
+    StorageState& s = state().storage;
+    // The flags were already off when the write failed: the card was not in use.
+    if (!s.gCardSuspect) return;
+    s.gCardSuspect = false;
+    // SD.end() has not run, so cardType() still reads the mounted card and
+    // stateFsReady() asks the card itself (about 0.5 s when it is gone).
+    if (kk::stateFsReady()) {
+        // The card answers, so the write failed for another reason (a full
+        // card, a bad sector). The flags come back; the outbox stays unsaved and
+        // the next save or remount retries it. The packs were never closed.
+        s.gSdOk = true;
+        s.gFsOk = true;
+        Serial.println("[sd] write failed; card still present");
+        return;
+    }
+    storageCardLost(s.gSuspectFsOk, /*notice=*/true);
+}
+
+bool storageCheckCard() {
+    StorageState& s = state().storage;
+    // Lost (or never there): mount it again; remountCard() saves the RAM outbox
+    // first when it holds unsaved reviews.
+    if (!s.gSdOk || !s.gFsOk) {
+        remountCard();
+        return s.gFsOk;
+    }
+    // Held: a few milliseconds when the card is in, about 0.5 s when it was
+    // pulled. Without this a session started on a pulled card waited on every
+    // read and write for a minute (2026-11-23 device run).
+    if (kk::stateFsReady()) return true;
+    storageCardLost(true, /*notice=*/false);
+    return false;
 }
 
 bool cacheIsStale() { return cacheAgeSeconds() >= 24u * 3600u; }

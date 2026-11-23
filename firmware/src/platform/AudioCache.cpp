@@ -12,6 +12,7 @@
 #include "Version.h"
 #include "platform/HeapMark.h"
 #include "platform/RootCerts.h"
+#include "platform/StateFs.h"
 #include "wk/AudioKeepAlive.h"
 #include "wk/Crc32.h"
 
@@ -78,7 +79,10 @@ bool writeIndex(fs::FS& sd) {
     std::vector<uint8_t> bytes;
     if (!encodeAudioIndex(gAudio.entries, gAudio.accountKey, nowSeconds(), &bytes)) return false;
     File file = sd.open(kIndexTmp, "w");
-    if (!file) return false;
+    if (!file) {
+        stateNoteWriteFailure();  // STO-05: a pulled card fails here first
+        return false;
+    }
     const bool ok = file.write(bytes.data(), bytes.size()) == bytes.size();
     file.close();
     if (!ok) {
@@ -266,6 +270,7 @@ bool downloadClip(fs::FS& sd, const AudioEntry& entry, const String& url, uint32
         File file = sd.open(tmpPath, "w");
         if (!file) {
             abandon();
+            stateNoteWriteFailure();  // STO-05: stops the drain until the card is re-checked
             if (error) *error = "audio SD write";
             return false;
         }

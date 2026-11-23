@@ -55,6 +55,11 @@ struct StorageState {
     bool gOutboxUnsaved = false;
     // STO-05: the one-time low-battery warning for RAM-only reviews has been shown.
     bool gUnsavedWarned = false;
+    // STO-05: a card write failed and gSdOk/gFsOk were turned off at once
+    // (storageWriteFailed) until the loop re-checks the card. gSuspectFsOk is
+    // gFsOk before that, for the removal notice.
+    bool gCardSuspect = false;
+    bool gSuspectFsOk = false;
 #ifdef KANIKEY_DEV
     // Dev-only simulation: pretend the device is on battery so the idle-sleep
     // path can run while USB is attached for the serial log.

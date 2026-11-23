@@ -71,10 +71,17 @@ bool stateReplace(const char* tmp, const char* path, const char* bak);
 // [minBytes, maxBytes]. False when missing, the wrong size or a short read.
 bool stateReadFile(const char* path, size_t minBytes, size_t maxBytes, std::vector<uint8_t>* out);
 
-// STO-05: every state save path calls this when a write fails. It only sets a
-// flag: the app reads it once per loop (stateTakeWriteFailure) and re-checks the
-// card, so no store acts on the card from inside its own save.
+// STO-05: every state save path calls this when a write fails. It sets a flag
+// the app reads once per loop (stateTakeWriteFailure) to re-check the card, so
+// no store acts on the card from inside its own save. It also calls the hook
+// below at once.
 void stateNoteWriteFailure();
+// STO-05: called by stateNoteWriteFailure() inside the save that failed. A
+// pulled card makes every access wait about 0.5 s per retry, so the app uses it
+// to skip the writes that follow in the same call chain until the loop has
+// re-checked the card. The hook must not touch the card.
+using StateWriteFailureHook = void (*)();
+void stateSetWriteFailureHook(StateWriteFailureHook hook);
 // True once after one or more failures; clears the flag.
 bool stateTakeWriteFailure();
 // Unmounts the card after it was found gone. SD.begin() returns at once while

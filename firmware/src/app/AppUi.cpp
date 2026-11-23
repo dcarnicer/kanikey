@@ -441,7 +441,7 @@ void drawNotice() {
         case NoticeAction::NoCard:
             header = "SD CARD";
             title = "No SD card";
-            hint = pickHint("Any key: continue", "any button: continue");
+            hint = pickHint("Enter: retry  Esc: back", "hold A: retry  B: back");
             break;
         case NoticeAction::CardRemoved:
             header = "SD CARD";
@@ -551,6 +551,21 @@ bool dismissOnlyNoticeShown() {
 
 void noticeKey(const KeyEvent& e) {
     if (!e.down) return;
+    if (state().ui.gNoticeAction == NoticeAction::NoCard && e.key == Key::Enter) {
+        // STO-05: Enter checks the card again, so a card put back while the
+        // notice was up is mounted now and Home stops saying it is missing. The
+        // boot path (no summary yet) also loads the cache. Still missing: the
+        // notice comes back. Other keys only close it.
+        state().ui.gNoticeActive = false;
+        state().ui.gNoticeAction = NoticeAction::None;
+        state().display.gDirty = true;
+        if (!state().session.gHaveSummary) {
+            retryBoot();  // shows the notice again without the card
+        } else if (!storageCheckCard()) {
+            noCardNotice("Insert the card, then press Enter.");
+        }
+        return;
+    }
     if (dismissOnlyNoticeShown()) {
         state().ui.gNoticeActive = false;
         state().ui.gNoticeAction = NoticeAction::None;

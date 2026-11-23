@@ -444,8 +444,8 @@ Home ──L──► Lessons list ──Space──► select up to N
 | 409 on submit | `Conflict (409); it may have changed` | Marks it rejected; keeps it for `O: outbox` |
 | 50 failed attempts | `Not sent after N attempts` | Marks it stuck; keeps it for `O: outbox` |
 | No SD card at boot | Home: `No SD card: reviews need it` (status line) | Reviews and lessons do not start; Enter on Home retries the card (STO-05) |
-| Reviews or lessons without the card | Notice `No SD card` / `Reviews need the SD card.` (or `Lessons need the SD card.`) / any key | Refuses the start; the screen underneath stays |
-| SD card removed mid-session | Notice `SD card removed.` / `Reviews are kept until the card is back.` / any key | Keeps answered reviews in RAM and the session goes on; the card is re-checked on the next failed write (STO-05) |
+| Reviews or lessons without the card | Notice `No SD card` / `Reviews need the SD card.` (or `Lessons need the SD card.`) / `Enter: retry  Esc: back` | Refuses the start; the screen underneath stays. Enter on the notice checks the card again: a card put back is mounted and Home shows its counts; still missing, the notice returns with `Insert the card, then press Enter.` The start first mounts a card that was put back and probes one the app still holds, so a card pulled on Home is caught here (STO-05) |
+| SD card removed mid-session | Notice `SD card removed.` / `Reviews are kept until the card is back.` / any key | Keeps answered reviews in RAM and the session goes on. The first failed write turns the card off, so later writes skip it; the loop re-checks it. Put back, it is mounted by the next session start or Enter on Home, and the RAM reviews are saved first (STO-05) |
 | Low battery, reviews only in RAM | Notice `Battery low` / `Reviews are kept in RAM only.` / `Insert the card to save them.` (once) | Idle deep sleep stays off while reviews are held in RAM and no card is mounted (STO-05) |
 | Missing glyph | `no pack` + `check SD` (no font); `no glyph` + `no radicals` or `not in pack` | Draws the explicit state; does not fake a character |
 | Unreliable clock | `Clock not set` | Requests sync; if not, `created_at` is omitted |

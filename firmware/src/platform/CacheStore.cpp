@@ -180,6 +180,7 @@ bool cacheSaveSubjects(fs::FS& sd, const CacheMeta& meta, const std::vector<Subj
     // "w" truncates a tmp left by a crashed save (see writeAtomic).
     File f = sd.open(kSubjectsTmp, "w");
     if (!f) {
+        stateNoteWriteFailure();
         Serial.println("[cache] subjects write failed");
         return false;
     }
@@ -192,6 +193,7 @@ bool cacheSaveSubjects(fs::FS& sd, const CacheMeta& meta, const std::vector<Subj
         return false;
     }
     if (!stateReplace(kSubjectsTmp, kSubjectsPath, kSubjectsBak)) {
+        stateNoteWriteFailure();
         Serial.println("[cache] subjects write failed");
         return false;
     }

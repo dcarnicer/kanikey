@@ -8,9 +8,15 @@ fs::FS& stateFs() { return SD; }
 
 namespace {
 bool gWriteFailed = false;
+StateWriteFailureHook gWriteFailureHook = nullptr;
 }  // namespace
 
-void stateNoteWriteFailure() { gWriteFailed = true; }
+void stateNoteWriteFailure() {
+    gWriteFailed = true;
+    if (gWriteFailureHook) gWriteFailureHook();
+}
+
+void stateSetWriteFailureHook(StateWriteFailureHook hook) { gWriteFailureHook = hook; }
 
 bool stateTakeWriteFailure() {
     const bool failed = gWriteFailed;
