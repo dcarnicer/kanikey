@@ -58,6 +58,7 @@ inline constexpr HelpEntry kReviewFeedbackHelp[] = {
     {"Enter", "Next item"},
     {"C", "Mark correct (undo mistake)"},
     {"A", "Ask again later (undo mistake)"},
+    {"Backspace", "Mark wrong (if on)"},
     {"Tab", "Item details"},
     {"R", "Play audio"},
     {"Esc", "Pause"},

@@ -14,8 +14,10 @@ constexpr uint8_t kFlagWrongOverride = 1u << 2;
 constexpr uint8_t kFlagSrsAfterKnown = 1u << 3;
 constexpr uint8_t kFlagLessonStarted = 1u << 4;
 // REV-04: bit 2 marks an override, bit 5 selects A over C. Bit 2 alone stays
-// readable as the old boolean value.
+// readable as the old boolean value. REV-13 uses bit 6 for W (withdrawn); C/A
+// never set it, so an old reader still sees a valid REV-04 value.
 constexpr uint8_t kFlagWrongOverrideAskAgain = 1u << 5;
+constexpr uint8_t kFlagWrongOverrideWithdrawn = 1u << 6;
 constexpr uint8_t kUnknownStage = 0x0F;
 
 void put32(uint8_t* p, uint32_t v) {
@@ -43,6 +45,8 @@ void journalEncodeRecord(const JournalRecord& record, uint8_t out[kJournalRecord
     if (record.wrongAnswerOverride == 'C') flags |= kFlagWrongOverride;
     if (record.wrongAnswerOverride == 'A')
         flags |= kFlagWrongOverride | kFlagWrongOverrideAskAgain;
+    if (record.wrongAnswerOverride == 'W')
+        flags |= kFlagWrongOverride | kFlagWrongOverrideWithdrawn;
     if (record.srsAfterKnown) flags |= kFlagSrsAfterKnown;
     if (record.lessonStarted) flags |= kFlagLessonStarted;
     out[13] = flags;
@@ -65,7 +69,9 @@ bool journalDecodeRecord(const uint8_t in[kJournalRecordBytes], JournalRecord* o
     record.wrongAnswerOverride =
         (in[13] & kFlagWrongOverride) == 0
             ? 0
-            : ((in[13] & kFlagWrongOverrideAskAgain) ? 'A' : 'C');
+            : ((in[13] & kFlagWrongOverrideAskAgain)
+                   ? 'A'
+                   : ((in[13] & kFlagWrongOverrideWithdrawn) ? 'W' : 'C'));
     record.lessonStarted = (in[13] & kFlagLessonStarted) != 0;
     record.incorrectMeaning = in[14];
     record.incorrectReading = in[15];
@@ -106,6 +112,12 @@ void journalPatchSrsAfter(JournalRecord* record, uint8_t stage) {
     if (!record) return;
     record->srsAfter = stage & 0x0F;
     record->srsAfterKnown = true;
+}
+
+void journalPatchOverride(JournalRecord* record, char overrideValue) {
+    if (!record) return;
+    if (overrideValue != 'C' && overrideValue != 'A' && overrideValue != 'W') return;
+    record->wrongAnswerOverride = overrideValue;
 }
 
 namespace {

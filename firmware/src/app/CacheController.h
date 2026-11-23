@@ -4,6 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 
+namespace kk {
+struct SessionItem;
+}
+
 namespace kk::app {
 
 void clearLevelUpNotice();
@@ -25,6 +29,10 @@ void evictCachedBatch(bool save);
 // Drops the completed assignment from the summary and batch. save=false leaves
 // the snapshot write to the caller (the review feedback defers it).
 void markCacheCompleted(uint32_t subjectId, uint32_t assignmentId, bool save = true);
+// REV-13: the inverse of markCacheCompleted(): puts the assignment back in the
+// batch and its subject back in the summary so an undone completion is due
+// again. save=false leaves the snapshot write to the caller.
+void markCachePending(const kk::SessionItem& item, bool save = false);
 bool mountSd();
 // STO-05: mounts the card again and brings the state stores back. The RAM outbox
 // is saved first when it holds unsaved reviews, and it is never replaced by the

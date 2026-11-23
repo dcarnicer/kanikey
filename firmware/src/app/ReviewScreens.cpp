@@ -290,29 +290,39 @@ void drawReviewScreen(lgfx::LovyanGFX& d, kk::GlyphPack& fontPack,
     } else if (view.feedback) {
         // AUD-03: R takes the space of the detail hint when a clip is
         // available (or says no audio when it is missing); Tab: details stays
-        // in the help table.
+        // in the help table. REV-13: CORRECT feedback adds Bksp: wrong, and
+        // fitHint drops the audio hint first when both do not fit.
         const char* audio = audioHintText(view.audio);
-        char base[48];
+        char base[64];
         if (*audio) {
             if (view.wrongShortcuts)
                 snprintf(base, sizeof base, "C ok  A later  %s", audio);
+            else if (view.markWrong)
+                snprintf(base, sizeof base, "Enter: next  Bksp: wrong  %s", audio);
             else
                 snprintf(base, sizeof base, "Enter: next  %s", audio);
         } else {
             snprintf(base, sizeof base, "%s",
                      view.wrongShortcuts          ? "C ok  A later  Tab info"
+                     : view.markWrong             ? "Enter: next  Bksp: wrong"
                      : view.showDetailHint        ? "Enter: next  Tab: details"
                                                   : "Enter: next");
         }
         if (scrollable) {
             // The scroll keys are named only when the body overflows. The long
             // form keeps the card's key when it fits; the short form keeps the
-            // answer keys (C ok / A later, or Enter: next).
-            char longForm[64];
+            // answer keys (C ok / A later, Bksp: wrong, or Enter: next).
+            char longForm[80];
             snprintf(longForm, sizeof longForm, "%s  ;/. scroll", base);
             const char* shortForm = view.wrongShortcuts ? "C ok  A later  ;/. scroll"
+                                    : view.markWrong    ? "Bksp: wrong  ;/. scroll"
                                                         : "Enter: next  ;/. scroll";
             d.drawString(ui::fitHint(d, {longForm, shortForm}, leftMax), 6, 125);
+        } else if (view.markWrong && *audio) {
+            char withAudio[80];
+            snprintf(withAudio, sizeof withAudio, "Enter: next  Bksp: wrong  %s", audio);
+            d.drawString(ui::fitHint(d, {withAudio, "Enter: next  Bksp: wrong"}, leftMax), 6,
+                         125);
         } else {
             d.drawString(base, 6, 125);
         }

@@ -424,6 +424,62 @@ void markCacheCompleted(uint32_t subjectId, uint32_t assignmentId, bool save) {
     if (save) saveCacheSnapshot();
 }
 
+// REV-13: Backspace took back the completion, so the item is due again. The
+// summary bucket keeps the review due (matching available_at when it is still
+// there), and the batch gets its assignment back for a later session.
+void markCachePending(const kk::SessionItem& item, bool save) {
+    if (!state().session.gHaveSummary) return;
+    if (item.subjectId) {
+        kk::Summary& summary = state().session.gSummary;
+        kk::SummaryBucket* bucket = nullptr;
+        for (kk::SummaryBucket& b : summary.reviews)
+            if (b.availableAt == item.availableAt) {
+                bucket = &b;
+                break;
+            }
+        if (!bucket) {
+            const uint32_t now = effectiveNow();
+            for (kk::SummaryBucket& b : summary.reviews)
+                if (b.availableAt && b.availableAt <= now) {
+                    bucket = &b;
+                    break;
+                }
+        }
+        if (!bucket && !summary.reviews.empty()) bucket = &summary.reviews.front();
+        if (!bucket) {
+            summary.reviews.push_back(kk::SummaryBucket{});
+            bucket = &summary.reviews.back();
+            bucket->availableAt = item.availableAt;
+        }
+        if (std::find(bucket->subjectIds.begin(), bucket->subjectIds.end(), item.subjectId) ==
+            bucket->subjectIds.end()) {
+            bucket->subjectIds.push_back(item.subjectId);
+            if (bucket->count < 0xFFFF) ++bucket->count;
+        }
+    }
+    if (item.assignmentId) {
+        bool found = false;
+        for (const kk::Assignment& a : state().cache.gBatch.assignments)
+            if (a.id == item.assignmentId) {
+                found = true;
+                break;
+            }
+        if (!found) {
+            kk::Assignment a;
+            a.id = item.assignmentId;
+            a.subjectId = item.subjectId;
+            a.type = item.type;
+            a.srsStage = item.srsStage;
+            a.availableAt = item.availableAt;
+            state().cache.gBatch.assignments.push_back(a);
+        }
+    }
+    state().cache.gBatch.ok =
+        !state().cache.gBatch.assignments.empty() && !state().cache.gBatch.subjects.empty();
+    state().cache.gCachedBatchCount = state().cache.gBatch.assignments.size();
+    if (save) saveCacheSnapshot();
+}
+
 bool mountSd() {
     tgc::board::SdPins pins;
     if (!tgc::board::sdPins(&pins)) {

@@ -211,6 +211,10 @@ uppercase and symbols; Fn gives function.
 | `'` | `'` | `"` | — |
 | `[` `]` `\` | literals | `{ } \|` | — |
 
+`del` (Backspace) also marks a CORRECT review answer wrong when R13
+`Mark correct as wrong` is On (§5.5); on the question and in an answer field it
+still edits text, and on the detail card it pages back.
+
 ### 3.2 Two modes
 
 | Mode | When | What `; , . /` do | What the letters do |
@@ -770,6 +774,24 @@ first with the shuffle kept inside each level.
   as usual. C/A do nothing on Warning and with R7 Off; with R7 Off the help
   omits their rows. **Hardware pending:** C/A, the warning case, the bar/help
   and practice (see [`docs/hardware.md`](hardware.md), 2026-11-19).
+- **R13 mark correct as wrong (2026-11-23; hardware pending).** With R13 `Mark
+  correct as wrong` On, `Backspace` on CORRECT feedback takes the answer back:
+  it counts as a mistake, the frame turns into NOT QUITE (with the wrong-answer
+  line) and stays on screen, and the part returns to the queue as a wrong answer
+  would: the item, completed or not, comes back `kRequeueGap` items later with
+  that part pending.
+  A completed item's outbox record is removed, its journal record is marked
+  withdrawn (`W`, never counted by Stats, recent mistakes or the daily lesson
+  count), its cache entry is pending again and the due count is restored;
+  nothing is sent by the undo, and the later answer sends the raised
+  `incorrect_*_answers`. With R7 On the C/A keys then apply. The bar reads
+  `Enter: next  Bksp: wrong` (the audio hint drops first when both do not fit).
+  The key is inert on Warning and Incorrect feedback, with R13 Off and in
+  practice; lesson cards and quizzes have no such key. A Backspace press
+  cancels the REV-06 timer for that frame, as Up/Down do, and only the first
+  press of a held key acts. R13 is Off by default (WaniKani has no such action).
+  **Hardware pending:** the completed and open-item undos, the outbox count
+  before/after and the sent counts.
 - Warning (`CHECK` pill in amber, no icon):
   - Only the pill and the message are shown; no typed row and no answer row, so
     the expected answer cannot leak.
@@ -1086,19 +1108,20 @@ radical/vocabulary page set (see [`docs/hardware.md`](hardware.md), 2026-11-19).
   bottom line shows the focused row's registry help; a transient note replaces
   it until the selection moves. A change writes NVS once and applies without a
   reboot; nothing here calls WaniKani.
-- The registry holds 48 rows (39 keyed settings and 9 actions): Account has
+- The registry holds 49 rows (40 keyed settings and 9 actions): Account has
   `Wi-Fi`, `Setup portal` and `Sign out`, and System has three actions. R5
   `Back-to-back` (Off), R8 `Auto-advance on correct` (Off) and R10 `Header info`
   (SRS+accuracy) are live and hardware pending; R6 `Typos` now selects
   WaniKani/Strict in reviews and both lesson quizzes; R7 `Wrong answer actions`
   (Off) adds C/A, R9 `Details on wrong` (Off) opens the failed mnemonic, R11
-  `Prioritize critical` (Off) moves due critical items first, and R12 `Submit
-  reviews` chooses when completed reviews are POSTed; R2/R3 order and group the
+  `Prioritize critical` (Off) moves due critical items first, R12 `Submit
+  reviews` chooses when completed reviews are POSTed and R13 `Mark correct as
+  wrong` (Off) adds Backspace on CORRECT feedback; R2/R3 order and group the
   due set before the batch limit. R4 `First question` (Meaning / Reading /
   Random, default Random) picks each item's first part; Random is drawn per
   item. L2 `Order`, L4–L6 and the other keyed rows are live where
   `03-settings.md` says so; P5–P6 still await their owner and M4–M7 are live. The
-  current build reads R1–R12, L1–L6, S1–S5, Y1–Y3, P1–P4, M1–M3 and the nine
+  current build reads R1–R13, L1–L6, S1–S5, Y1–Y3, P1–P4, M1–M3 and the nine
   actions.
 - **M1–M3 Reminders (REM-02, 2026-11-20; hardware pending).** M1 `Reminder`
   (`Off`, `1+ due`, `10+ due`, `25+ due`, `50+ due`; default Off) sets the
@@ -1162,7 +1185,7 @@ radical/vocabulary page set (see [`docs/hardware.md`](hardware.md), 2026-11-19).
   restart and the menu reports `Could not save the setting`. A malformed file is
   kept as `settings.bad` and the defaults are used.
 - **Implementation (2026-11-19, CFG-01/02/03).** The sectioned menu above is
-  live, backed by the 48-row registry. The disruptive rows (`Wi-Fi`,
+  live, backed by the 49-row registry. The disruptive rows (`Wi-Fi`,
   `Setup portal`, `Firmware › Install update`, `Sign out`, `Clear cache`,
   `Reset settings`) are faint and inert during a review. **Hardware pending:**
   the review lock,

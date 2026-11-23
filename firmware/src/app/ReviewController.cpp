@@ -104,6 +104,11 @@ int detailPageKind(int index, const kk::Subject& s);
 bool reviewWrongActionsEnabled();
 // REV-07: R9 opens the mnemonic page on a wrong answer.
 bool reviewDetailsOnWrongEnabled();
+// REV-13: R13 gates Backspace on CORRECT feedback.
+bool reviewMarkWrongEnabled();
+// REV-13: takes back the correct answer on screen (queue, outbox, journal,
+// cache, due count) and leaves its NOT QUITE feedback visible.
+void markCorrectWrong();
 // SPEED-01: R12 selects when completed reviews are POSTed.
 kk::SubmitPolicy reviewSubmitPolicy();
 // Queue, persist and count one completed item (normal answers and C).
@@ -149,6 +154,11 @@ bool reviewWrongActionsEnabled() {
 bool reviewDetailsOnWrongEnabled() {
     int value = 0;
     return kk::settingsGetInt("rv.details", &value) && value != 0;
+}
+
+bool reviewMarkWrongEnabled() {
+    int value = 0;
+    return kk::settingsGetInt("rv.markwr", &value) && value != 0;
 }
 
 void recordWrongAnswer(uint32_t assignmentId, kk::ReviewPart part, const std::string& text) {
@@ -244,6 +254,7 @@ void applyCompletion() {
     state().review.feedbackCompleted = true;
     if (state().study.gPracticeActive) {
         state().review.gNeedsSubmit = false;
+        state().review.gCompletionDueCounted = false;
         journalPractice(state().review.gCompletedItem);  // written after the frame
     } else {
         // The review is queued in memory before the feedback is drawn, so the
@@ -252,6 +263,7 @@ void applyCompletion() {
         // key, sync step or send: a power cut still keeps the review, and the
         // feedback is not held up by three SD/flash writes.
         state().review.gNeedsSubmit = queueReviewLocal(state().review.gCompletedItem);
+        state().review.gCompletionDueCounted = state().session.gDueReviews > 0;
         if (state().session.gDueReviews > 0) --state().session.gDueReviews;
         markCacheCompleted(state().review.gCompletedItem.subjectId,
                            state().review.gCompletedItem.assignmentId, /*save=*/false);
@@ -268,6 +280,49 @@ void applyCompletion() {
             state().ui.gNoticeActive = true;
         }
     }
+}
+
+// REV-13 (R13): Backspace on CORRECT feedback takes the answer back. The part
+// becomes a counted mistake and returns to the queue; a completion's outbox
+// record and journal row are withdrawn and the cache/due count are restored.
+// Practice is local and keeps no outbox record, so the key is reviews only.
+void markCorrectWrong() {
+    auto& r = state().review;
+    r.feedbackCorrectAt = 0;
+    if (r.gCheck.status != kk::AnswerStatus::Correct) return;
+    if (state().study.gPracticeActive) return;
+    const bool completed = r.feedbackCompleted;
+    const uint32_t seq = completed ? r.gPendingSeq : 0;
+    if (completed && (!seq || !kk::outboxFind(state().outbox.gOutbox, seq))) {
+        // A send won the race (there is no send between a completion and the
+        // next feedback key in the normal loop, but the dev console can flush).
+        Serial.println("[review] already sent; mark wrong ignored");
+        return;
+    }
+    const uint32_t assignmentId = r.feedbackAssignmentId;
+    if (!r.gQueue.markLastCorrectWrong()) return;
+    if (completed) {
+        if (!undoQueuedReview(seq, assignmentId))
+            Serial.println("[review] could not withdraw the queued review");
+        if (r.gCompletionDueCounted) {
+            ++state().session.gDueReviews;
+            r.gCompletionDueCounted = false;
+        }
+        markCachePending(r.gCompletedItem);
+        deferCacheSnapshot();
+    }
+    const kk::ReviewPart part = r.feedbackPart;
+    // The frame stays where it is and turns into NOT QUITE, so REV-07's C/A
+    // keys work on it next; nothing advances.
+    r.feedbackCompleted = false;
+    r.gCheck.status = kk::AnswerStatus::Incorrect;
+    r.gCheck.message.clear();
+    r.gCheck.close = false;
+    r.feedbackScroll = 0;
+    r.feedbackHideKana = part == kk::ReviewPart::Meaning && !completed;
+    recordWrongAnswer(assignmentId, part, r.feedbackInput);
+    state().display.gDirty = true;
+    Serial.println("[review] mark wrong");
 }
 
 // Progress of the clip downloads before a session. Esc skips the rest; the
@@ -367,6 +422,12 @@ void showReview() {
         state().review.feedback &&
         state().review.gCheck.status == kk::AnswerStatus::Incorrect &&
         reviewWrongActionsEnabled();
+    // REV-13: the key and its hint exist only for reviews (practice journals
+    // keep no outbox record) and only when R13 is On.
+    view.markWrong =
+        state().review.feedback && !state().study.gPracticeActive &&
+        state().review.gCheck.status == kk::AnswerStatus::Correct &&
+        reviewMarkWrongEnabled();
     view.total = static_cast<int>(state().review.gQueue.completedCount() + state().review.gQueue.remaining());
     view.position = static_cast<int>(state().review.gQueue.completedCount()) + 1;
     if (state().review.feedback && state().review.feedbackCompleted)
@@ -624,6 +685,7 @@ void checkCurrent() {
     const std::string input = reviewInput(meaning);
     if (input.empty()) return;
     state().review.feedbackSubjectId = item->subjectId;
+    state().review.feedbackAssignmentId = item->assignmentId;
     state().review.feedbackPart = state().review.gQueue.part();
     state().review.feedbackInput = input;
     feedbackTraceBegin();  // dev-only [perf] trace of this Enter (no-op otherwise)
@@ -761,6 +823,7 @@ void endReview(bool send) {
         state().review.gStageTracker.size())
         sendPendingSession();
     state().review.gNeedsSubmit = false;
+    state().review.gCompletionDueCounted = false;
     state().review.gPendingSeq = 0;
     state().review.gSending = false;
     state().review.gSendSent = 0;
@@ -980,6 +1043,7 @@ void startReview() {
     state().review.feedback = false;
     state().review.feedbackCompleted = false;
     state().review.gNeedsSubmit = false;
+    state().review.gCompletionDueCounted = false;
     state().review.gPendingSeq = 0;
     clearReviewInput();
     Serial.printf("[review] session with %u items\n", static_cast<unsigned>(state().review.gQueue.remaining()));
@@ -1038,6 +1102,15 @@ bool reviewKey(const KeyEvent& e) {
             state().review.feedbackScroll =
                 kk::feedbackScrollKey(state().review.feedbackScroll, e.key == Key::Down);
             state().display.gDirty = true;
+        } else if (e.key == Key::Backspace) {
+            // REV-13: cancels the REV-06 timer for this frame like Up/Down. It
+            // only acts on CORRECT review feedback with R13 On; on Warning, on
+            // Incorrect and in practice it is inert (the help row is hidden).
+            state().review.feedbackCorrectAt = 0;
+            if (state().review.gCheck.status == kk::AnswerStatus::Correct &&
+                reviewMarkWrongEnabled() && !state().study.gPracticeActive) {
+                markCorrectWrong();
+            }
         } else if (state().review.gCheck.status == kk::AnswerStatus::Incorrect &&
                    reviewWrongActionsEnabled()) {
             // REV-04: C accepts the failed part, A puts it back without a

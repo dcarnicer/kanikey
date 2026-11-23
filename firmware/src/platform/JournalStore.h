@@ -22,6 +22,7 @@ uint32_t journalCount();
 // handle stays valid until a compaction drops its record.
 uint32_t journalAppend(const JournalRecord& record);
 bool journalPatchSrsAfter(uint32_t handle, uint8_t stage);
+bool journalPatchOverride(uint32_t handle, char overrideValue);
 bool journalReadAt(uint32_t index, JournalRecord* out);
 
 // Visits records oldest first. The visitor returns false to stop early; the

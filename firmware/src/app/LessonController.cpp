@@ -303,6 +303,9 @@ struct StartedTodayCounter {
 bool countStartedTodayVisitor(const kk::JournalRecord& record, void* user) {
     auto* counter = static_cast<StartedTodayCounter*>(user);
     if (!record.lessonStarted || record.completedAt == 0) return true;
+    // REV-13: withdrawn completions are never lesson starts; skip them so the
+    // daily lesson count cannot be affected by an override.
+    if (kk::journalRecordWithdrawn(record)) return true;
     if (record.completedAt >= counter->dayStart && record.completedAt <= counter->now)
         ++counter->count;
     return true;

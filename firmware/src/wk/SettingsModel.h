@@ -68,7 +68,7 @@ class SettingsCache {
 public:
     using Reader = int (*)(void* context, const char* nvsKey, int fallback);
 
-    // Room for the full CFG-02 registry (39 keyed rows); static RAM only,
+    // Room for the full CFG-02 registry (40 keyed rows); static RAM only,
     // roughly 12 bytes per keyed entry.
     static constexpr size_t kCapacity = 64;
 

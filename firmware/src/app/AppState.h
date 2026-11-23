@@ -163,6 +163,9 @@ struct ReviewState {
     // notes leave out any line with kana so the reading is not given away.
     bool feedbackHideKana = false;
     bool gNeedsSubmit = false;
+    // REV-13: applyCompletion() decremented gDueReviews for this completion, so
+    // taking it back must put the due count up again.
+    bool gCompletionDueCounted = false;
     // Outbox record queued by the last completion; keeps its journal patch
     // paired with the POST (SPEED-01 sends tracked records in a loop).
     uint32_t gPendingSeq = 0;
@@ -179,6 +182,9 @@ struct ReviewState {
     kk::AnswerCheck gCheck;
     kk::ReviewPart feedbackPart = kk::ReviewPart::None;
     uint32_t feedbackSubjectId = 0;
+    // REV-13: the assignment of the answer on the feedback frame (practice
+    // items carry 0), so an undo addresses the exact record it queued.
+    uint32_t feedbackAssignmentId = 0;
     std::string feedbackInput;
     kk::SessionItem gCompletedItem;
     StageChange gStageChange;

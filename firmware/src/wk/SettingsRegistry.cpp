@@ -297,6 +297,8 @@ constexpr SettingDef kSettings[] = {
      "rv.critical", kOffOnChoices, 2, 0, false, nullptr},
     {"R12", kReviews, "Submit reviews", "When completed reviews are sent", SettingKind::Choice,
      "rv.submit", kSubmitChoices, 3, 0, false, nullptr},
+    {"R13", kReviews, "Mark correct as wrong", "Backspace marks the answer wrong",
+     SettingKind::Toggle, "rv.markwr", kOffOnChoices, 2, 0, true, nullptr},
 
     // Lessons
     {"L1", kLessons, "Batch size", "Lessons per batch", SettingKind::Choice, "lessonsz",

@@ -23,6 +23,7 @@ struct JournalRecord {
     bool offline = false;
     bool practice = false;
     // REV-04: 'C' marked correct, 'A' asked again later, 0 none. Local only.
+    // REV-13: 'W' withdrawn, 0 otherwise; readers skip 'W' records.
     char wrongAnswerOverride = 0;
     bool lessonStarted = false;
     uint8_t incorrectMeaning = 0;
@@ -41,6 +42,14 @@ bool journalDecodeBlock(const uint8_t in[kJournalBlockBytes], JournalRecord* rec
 uint32_t journalNextIndex(uint32_t index);
 uint32_t journalSlot(uint32_t index);
 void journalPatchSrsAfter(JournalRecord* record, uint8_t stage);
+// REV-13: set the local override character on a record already on the card
+// ('C', 'A' or 'W'). No field changes size; only the flags byte is rewritten.
+void journalPatchOverride(JournalRecord* record, char overrideValue);
+// True when the record was withdrawn by REV-13 and must not be counted as a
+// review, answer or mistake.
+inline bool journalRecordWithdrawn(const JournalRecord& record) {
+    return record.wrongAnswerOverride == 'W';
+}
 
 // Format v2 (the device file since the append-only change): a 32-byte header
 // written once per file, then 16-byte records appended in review order. A

@@ -291,6 +291,32 @@ bool journalPatchSrsAfter(uint32_t handle, uint8_t stage) {
     return ok;
 }
 
+// REV-13: mark one appended record withdrawn without touching its size or the
+// rest of the flags byte. The override lives in byte 13 (bits 2, 5 and 6).
+bool journalPatchOverride(uint32_t handle, char overrideValue) {
+    if (!gJournal.open || handle == 0) return false;
+    const uint32_t ordinal = handle - 1;
+    if (ordinal < gJournal.base || ordinal - gJournal.base >= gJournal.count) return false;
+    const uint32_t index = ordinal - gJournal.base;
+    File file = stateFs().open(kJournalPath, "r+");
+    if (!file) return false;
+    uint8_t encoded[kJournalRecordBytes];
+    JournalRecord record;
+    bool ok = file.seek(recordOffset(index)) && readExact(file, encoded, sizeof encoded) &&
+              journalDecodeRecord(encoded, &record);
+    if (ok) {
+        journalPatchOverride(&record, overrideValue);
+        journalEncodeRecord(record, encoded);
+        ok = file.seek(recordOffset(index) + 13) && file.write(encoded + 13, 1) == 1;
+    }
+    file.close();
+    if (!ok) {
+        stateNoteWriteFailure();
+        Serial.println("[journal] override patch failed");
+    }
+    return ok;
+}
+
 bool journalReadAt(uint32_t index, JournalRecord* out) {
     if (!gJournal.open || index >= gJournal.count || !out) return false;
     File file = stateFs().open(kJournalPath, "r");
