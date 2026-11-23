@@ -52,4 +52,13 @@ MigrationAction migrationStateAction(bool cardHasMain, bool internalExists, bool
 //   no    no     -> None
 MigrationAction migrationCopyAction(bool cardHasFile, bool nvsHasValues);
 
+// NVS is read for the settings and credentials copy only until the first
+// migration has settled both (owner decision 2026-11-23). A marker in NVS then
+// records it, and from that mount on a missing card file means the defaults and
+// a new setup, never old NVS values. True when the marker should be written:
+// NVS holds values (an erased NVS has nothing to bring back, so nothing is
+// written to it) and neither step failed to copy. A step that skipped because the
+// card already had its file counts as settled.
+bool migrationMarkNvsDone(bool nvsHasValues, bool settingsSettled, bool credentialsSettled);
+
 }  // namespace kk

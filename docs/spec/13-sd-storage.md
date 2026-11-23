@@ -257,6 +257,8 @@ does not have yet and logs one line per item (for example
   card and sending reviews twice.
 - **Settings and credentials** (copy semantics). If the card file is missing
   and NVS has values, write the file from NVS. NVS is left as it is (S6).
+  Once both items are settled, the NVS marker `kk_sto`/`nvs_done` stops any
+  later NVS read (owner decision 2026-11-23, `docs/decisions.md`).
 - If the card already has a file, the card wins. The internal copy is logged
   and left alone; nothing is merged.
 - LittleFS is mounted without formatting, only for this step. A failed mount

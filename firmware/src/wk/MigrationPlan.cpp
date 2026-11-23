@@ -37,4 +37,8 @@ MigrationAction migrationCopyAction(bool cardHasFile, bool nvsHasValues) {
     return nvsHasValues ? MigrationAction::Copy : MigrationAction::None;
 }
 
+bool migrationMarkNvsDone(bool nvsHasValues, bool settingsSettled, bool credentialsSettled) {
+    return nvsHasValues && settingsSettled && credentialsSettled;
+}
+
 }  // namespace kk

@@ -1635,8 +1635,10 @@ be sent, so the state files move.
 - A remount that moved the outbox merges the RAM reviews onto the moved records
   before the RAM outbox is saved. Saving the RAM outbox alone would delete the
   moved records from the card.
-- The NVS values are used only while the card file is missing. Deleting `settings.json` or `credentials.json` on the card brings the
-  NVS values back on the next mount. That is the design; it is not a merge.
+- The NVS values are used only until the first migration has settled both
+  items; then the NVS marker stops the reads (see the 2026-11-23 owner
+  decisions). Until 2026-11-23, deleting `settings.json` or
+  `credentials.json` brought the NVS values back on the next mount.
 
 **Implications:** the LittleFS partition is still in the table (S5). Its data
 is read once per device and is then gone from the partition; STO-07 may reclaim
@@ -1704,3 +1706,33 @@ and the session gates refused without trying a mount.
 the first failed write. That is the driver's own retry, and this change does not
 alter it. Every write after that skips the card. A session start on a pulled
 card costs one probe (about 0.5 s) and shows `Reviews need the SD card.`
+
+---
+
+## 2026-11-23 — Owner decisions after the STO device pass
+
+**Decisions:**
+1. **main** was fast-forwarded to `spec/STO-sd-storage` (`8d41db9`):
+   `integ/backlog-2026-11-22` (MEM-21, MEM-30, MEM-33, specs, licence notes)
+   and STO-01 to STO-05. It was done locally and not pushed. From here main
+   needs the SD card (S4). The Latin-1 fix (`spec/UI-latin-accents`) waits for
+   the on-device check of a synonym with an accent.
+2. **NVS is read once.** After the first migration that settles the settings
+   and credentials steps (copied, or the card file kept), a marker
+   (`kk_sto`/`nvs_done` = 1) is written to NVS. From then on
+   `stateMigrateOnMount()` never reads the old values: a deleted
+   `settings.json` gives the defaults and a new card asks for the token and
+   Wi-Fi. The values stay in NVS for a downgrade (S6). No marker is written
+   while NVS is empty or after a failed copy (`migrationMarkNvsDone`, tested
+   natively). This brings the code in line with S6 ("once the card has a copy
+   they are never read again"); before it, an old token or password came back
+   whenever a card file was missing.
+3. **Credentials keep CRC-8.** A card from another device decodes as valid 1
+   time in 256. The result is a garbage token (401, the auth screen) or a
+   failed Wi-Fi join, with no loss. A CRC-16 would need a format version for 1
+   byte per value, which is not worth it.
+4. **REV-13 undoes, it does not defer.** The completion is still written right
+   after the feedback frame, and `Backspace` removes the record from the
+   outbox and the journal. A deferred write would lose the review on a power
+   cut or a sleep on that frame. The spec's design stands; the task stays P3.
+

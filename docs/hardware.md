@@ -1120,6 +1120,12 @@ says otherwise.
 - [x] (2026-11-22, by the `erase_flash` run: no prompt, no format, LittleFS not mounted) A USB flash with `erase_region` on the LittleFS region before the image:
       nothing is formatted, the log shows `[sto] LittleFS blank` (or `not
       mounted`), and no storage prompt appears.
+- [ ] NVS marker (2026-11-23): on a device whose NVS still holds settings or
+      credentials, the first mount logs `[sto] NVS marked migrated: not read
+      again`. Delete `settings.json` on a computer and boot: the log shows
+      `[sto] NVS already migrated: not read` and the settings are the
+      defaults. A device with an erased NVS (the current Cardputer) logs
+      neither line.
 - [ ] Measure the save time of the migrated outbox and the boot time added by
       the migration (`[sto]` lines against the `[kk] boot` timestamps); record
       the heap line `[kk] internal heap` before and after.

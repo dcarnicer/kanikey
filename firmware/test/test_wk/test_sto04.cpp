@@ -132,6 +132,24 @@ void test_sto04_second_run_copies_nothing() {
                       static_cast<int>(migrationCopyAction(true, true)));
 }
 
+void test_sto04_nvs_marker_written_when_settled() {
+    // NVS holds values and both steps settled (copied, or the card file kept).
+    TEST_ASSERT_TRUE(migrationMarkNvsDone(true, true, true));
+}
+
+void test_sto04_nvs_marker_waits_for_a_failed_copy() {
+    // A failed copy keeps NVS readable, so the next mount tries again.
+    TEST_ASSERT_FALSE(migrationMarkNvsDone(true, false, true));
+    TEST_ASSERT_FALSE(migrationMarkNvsDone(true, true, false));
+    TEST_ASSERT_FALSE(migrationMarkNvsDone(true, false, false));
+}
+
+void test_sto04_nvs_marker_not_written_on_empty_nvs() {
+    // An erased NVS has nothing to bring back; nothing is written to it.
+    TEST_ASSERT_FALSE(migrationMarkNvsDone(false, true, true));
+    TEST_ASSERT_FALSE(migrationMarkNvsDone(false, false, false));
+}
+
 }  // namespace
 
 void run_sto04_tests() {
@@ -151,4 +169,7 @@ void run_sto04_tests() {
     RUN_TEST(test_sto04_journal_and_outbox_orders_differ);
     RUN_TEST(test_sto04_second_run_skips_moved_store);
     RUN_TEST(test_sto04_second_run_copies_nothing);
+    RUN_TEST(test_sto04_nvs_marker_written_when_settled);
+    RUN_TEST(test_sto04_nvs_marker_waits_for_a_failed_copy);
+    RUN_TEST(test_sto04_nvs_marker_not_written_on_empty_nvs);
 }

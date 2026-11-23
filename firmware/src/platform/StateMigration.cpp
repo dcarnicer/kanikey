@@ -4,6 +4,7 @@
 #include <FS.h>
 #include <LittleFS.h>
 #include <esp_partition.h>
+#include <nvs.h>
 #include <time.h>
 
 #include <algorithm>
@@ -19,6 +20,7 @@
 #include "platform/DevWifi.h"
 #include "platform/DeviceSettings.h"
 #include "platform/JournalStore.h"
+#include "platform/NvsQuiet.h"
 #include "platform/OutboxStore.h"
 #include "platform/PracticeStore.h"
 #include "platform/StateFs.h"
@@ -289,33 +291,67 @@ void migrateStore(const StateSpec& spec, bool lfsReadable, StateMigrationReport*
     if (spec.store == MigrationStore::Outbox) report->outboxMoved = true;
 }
 
+// The NVS marker (migrationMarkNvsDone): once set, the settings and credentials
+// steps do not read NVS again. The old values themselves stay in NVS, for a
+// rollback to a firmware that still reads them.
+constexpr const char* kNvsMarkerNs = "kk_sto";
+constexpr const char* kNvsMarkerKey = "nvs_done";
+
+bool nvsMigrationDone() {
+    if (!nvsNamespaceExists(kNvsMarkerNs)) return false;
+    nvs_handle_t handle;
+    if (nvs_open(kNvsMarkerNs, NVS_READONLY, &handle) != ESP_OK) return false;
+    uint8_t value = 0;
+    const bool done = nvs_get_u8(handle, kNvsMarkerKey, &value) == ESP_OK && value == 1;
+    nvs_close(handle);
+    return done;
+}
+
+void markNvsMigrationDone() {
+    nvs_handle_t handle;
+    if (nvs_open(kNvsMarkerNs, NVS_READWRITE, &handle) != ESP_OK) {
+        Serial.println("[sto] NVS marker not written; NVS is read again next mount");
+        return;
+    }
+    const bool ok = nvs_set_u8(handle, kNvsMarkerKey, 1) == ESP_OK && nvs_commit(handle) == ESP_OK;
+    nvs_close(handle);
+    Serial.println(ok ? "[sto] NVS marked migrated: not read again"
+                      : "[sto] NVS marker not written; NVS is read again next mount");
+}
+
 // Settings (copy semantics): NVS values are written to the card only when the card
-// has no settings file.
-void migrateSettings(StateMigrationReport* report, std::vector<const char*>* copied) {
+// has no settings file. Returns false only when a copy was due and failed;
+// *nvsHas reports whether NVS holds settings.
+bool migrateSettings(StateMigrationReport* report, std::vector<const char*>* copied,
+                     bool* nvsHasOut) {
     const bool cardHasFile = stateFs().exists(kSettingsPath);
     const bool nvsHas = settingsNvsHasValues();
+    *nvsHasOut = nvsHas;
     const MigrationAction action = migrationCopyAction(cardHasFile, nvsHas);
     if (action == MigrationAction::Skip) {
         if (nvsHas) Serial.println("[sto] settings: card file kept; NVS values left alone");
-        return;
+        return true;
     }
-    if (action != MigrationAction::Copy) return;
+    if (action != MigrationAction::Copy) return true;
     SettingsCache cache;
     String rule;
     String name;
     if (!settingsReadNvsForMigration(&cache, &rule, &name) ||
         !settingsWriteCardFileFrom(cache, rule, name)) {
         Serial.println("[sto] settings not copied; NVS kept");
-        return;
+        return false;
     }
     Serial.println("[sto] migrated settings: copied from NVS");
     copied->push_back("settings");
     report->anyChange = true;
+    return true;
 }
 
 // Credentials (copy semantics): the token and the saved network are written
 // obfuscated when the card has no credentials file. Values are never logged.
-void migrateCredentials(StateMigrationReport* report, std::vector<const char*>* copied) {
+// Returns false only when a copy was due and failed; *nvsHas as above.
+bool migrateCredentials(StateMigrationReport* report, std::vector<const char*>* copied,
+                        bool* nvsHasOut) {
     const bool cardHasFile = stateFs().exists(kCredentialsPath);
     String token;
     String ssid;
@@ -327,21 +363,23 @@ void migrateCredentials(StateMigrationReport* report, std::vector<const char*>* 
         pass = String();
     }
     const bool nvsHas = hasToken || hasWifi;
+    *nvsHasOut = nvsHas;
     const MigrationAction action = migrationCopyAction(cardHasFile, nvsHas);
     if (action == MigrationAction::Skip) {
         if (nvsHas) Serial.println("[sto] credentials: card file kept; NVS values left alone");
-        return;
+        return true;
     }
-    if (action != MigrationAction::Copy) return;
+    if (action != MigrationAction::Copy) return true;
     // ssid and pass were cleared above when no Wi-Fi value exists.
     if (!credentialsWriteFromNvs(token, ssid, pass)) {
         Serial.println("[sto] credentials not copied; NVS kept");
-        return;
+        return false;
     }
     Serial.printf("[sto] migrated credentials: %s%s%s copied from NVS\n", hasToken ? "token" : "",
                   hasToken && hasWifi ? " and " : "", hasWifi ? "Wi-Fi network" : "");
     copied->push_back("credentials");
     report->anyChange = true;
+    return true;
 }
 
 // Informational marker (nothing reads it): when, which firmware and what moved.
@@ -395,8 +433,16 @@ bool stateMigrateOnMount(StateMigrationReport* report) {
     for (const StateSpec& spec : kStores) migrateStore(spec, lfsReadable, report, &moved);
     if (lfsMountedHere) LittleFS.end();
 
-    migrateSettings(report, &moved);
-    migrateCredentials(report, &moved);
+    if (nvsMigrationDone()) {
+        Serial.println("[sto] NVS already migrated: not read");
+    } else {
+        bool settingsNvs = false;
+        bool credentialsNvs = false;
+        const bool settingsOk = migrateSettings(report, &moved, &settingsNvs);
+        const bool credentialsOk = migrateCredentials(report, &moved, &credentialsNvs);
+        if (migrationMarkNvsDone(settingsNvs || credentialsNvs, settingsOk, credentialsOk))
+            markNvsMigrationDone();
+    }
     if (!moved.empty()) writeMarker(moved);
     return true;
 }
