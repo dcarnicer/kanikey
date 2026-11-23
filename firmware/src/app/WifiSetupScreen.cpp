@@ -5,7 +5,9 @@
 #include "ui/HintBar.h"
 #include "ui/Icons.h"
 #include "ui/ListView.h"
+#include "ui/Text.h"
 #include "ui/UiFont.h"
+#include "ui/Widgets.h"
 
 namespace kk::app {
 namespace {
@@ -13,12 +15,12 @@ namespace {
 constexpr int kVisibleRows = 6;
 
 std::string trimToWidth(lgfx::LovyanGFX& d, std::string text, int maxWidth) {
-    while (text.size() > 1 && d.textWidth(text.c_str()) > maxWidth) text.pop_back();
+    ui::trimBackToWidth(d, text, maxWidth);
     return text;
 }
 
 std::string tailToWidth(lgfx::LovyanGFX& d, std::string text, int maxWidth) {
-    while (text.size() > 1 && d.textWidth(text.c_str()) > maxWidth) text.erase(0, 1);
+    ui::trimFrontToWidth(d, text, maxWidth);
     return text;
 }
 
@@ -28,7 +30,7 @@ void drawHeader(lgfx::LovyanGFX& d, const char* subtitle) {
     ui::applyFont(d, ui::UiFont::Title);
     d.setTextColor(ui::kBrand, ui::kBg);
     d.drawString("KaniKey", 6, 2);
-    d.setTextFont(1);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kDim, ui::kBg);
     d.drawString(subtitle, 7, 22);
     ui::drawIcon(d, ui::kIconWifi, 7 + d.textWidth(subtitle) + 4, 20, ui::kDim);
@@ -110,7 +112,7 @@ void drawManual(lgfx::LovyanGFX& d, const WifiSetupView& view) {
     d.setTextDatum(lgfx::top_left);
     d.drawString("Network name (hidden)", 8, 48);
     drawTextField(d, view.text, 64);
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kFaint, ui::kBg);
     d.drawString("1-32 characters, 2.4 GHz only", 8, 88);
     drawNote(d, view, 108);
@@ -122,11 +124,11 @@ void drawPassword(lgfx::LovyanGFX& d, const WifiSetupView& view) {
     d.setTextColor(ui::kDim, ui::kBg);
     d.setTextDatum(lgfx::top_left);
     d.drawString("Network", 8, 44);
-    d.setTextFont(1);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kText, ui::kBg);
     d.drawString(trimToWidth(d, view.ssid, 220).c_str(), 8, 55);
 
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kDim, ui::kBg);
     d.drawString("Password", 8, 78);
     ui::drawHintRight(d, view.showPassword ? "Tab: hide" : "Tab: show", ui::kAccentHi, 232, 78);

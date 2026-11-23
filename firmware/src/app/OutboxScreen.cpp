@@ -76,7 +76,7 @@ void drawOutboxScreen(lgfx::LovyanGFX& d, const OutboxView& view) {
 
     if (view.rows.empty()) {
         d.drawFastHLine(4, 22, 232, ui::kLine);
-        d.setTextFont(1);
+        d.setFont(ui::latinGlcdFont());
         d.setTextColor(ui::kDim, ui::kBg);
         d.drawString("No reviews need attention", 8, 52);
         ui::drawHintLeft(d, pickHint("Esc: back", "B: back"), ui::kFaint, 8, 124);
@@ -84,14 +84,14 @@ void drawOutboxScreen(lgfx::LovyanGFX& d, const OutboxView& view) {
     }
 
     if (view.confirm) {
-        d.setTextFont(1);
+        d.setFont(ui::latinGlcdFont());
         d.setTextColor(ui::kErr, ui::kBg);
         d.drawString("discard review", 7, 22);
         d.drawFastHLine(4, 36, 232, ui::kLine);
 
         std::string label = view.confirmLabel;
         fitBack(d, label, 224);
-        d.setTextFont(1);
+        d.setFont(ui::latinGlcdFont());
         d.setTextColor(ui::kText, ui::kBg);
         d.drawString(label.c_str(), 8, 42);
 

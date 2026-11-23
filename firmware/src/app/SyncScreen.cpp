@@ -8,6 +8,7 @@
 #include <string>
 
 #include "ui/Icons.h"
+#include "ui/Text.h"
 #include "ui/UiFont.h"
 
 namespace kk::app {
@@ -19,7 +20,7 @@ void drawSyncText(lgfx::LovyanGFX& d, const char* text, int x, int y, uint16_t f
     ui::applyFont(d, ui::UiFont::Small);
     d.setTextColor(fg, ui::kBg);
     std::string s = text;
-    while (s.size() > 1 && d.textWidth(s.c_str()) > maxWidth) s.pop_back();
+    ui::trimBackToWidth(d, s, maxWidth);
     d.drawString(s.c_str(), x, y);
 }
 
@@ -40,7 +41,7 @@ void drawSyncScreen(lgfx::LovyanGFX& d, const SyncView& view) {
         snprintf(right, sizeof right, "%d%%", bat);
     else
         snprintf(right, sizeof right, "USB");
-    d.setTextFont(1);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(bat >= 0 && bat < 20 ? ui::kWarn : ui::kDim, ui::kBg);
     d.setTextDatum(lgfx::top_right);
     d.drawString(right, 233, 5);
