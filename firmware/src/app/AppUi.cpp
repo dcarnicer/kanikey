@@ -446,7 +446,12 @@ void drawNotice() {
         case NoticeAction::CardRemoved:
             header = "SD CARD";
             title = "SD card removed.";
-            hint = pickHint("Any key: continue", "any button: continue");
+            hint = pickHint("Enter: retry  Esc: continue", "hold A: retry  B: continue");
+            break;
+        case NoticeAction::CardLostSession:
+            header = "SD CARD";
+            title = "SD card removed";
+            hint = pickHint("Enter: retry  Esc: end session", "hold A: retry  B: end");
             break;
         case NoticeAction::CardLowBattery:
             header = "BATTERY";
@@ -523,6 +528,17 @@ void noCardNotice(const char* line) {
 }
 
 void cardRemovedNotice() {
+    if (kk::screenDef(kk::screenBase(state().screen)).sessionActive) {
+        // STO-05: in a review or a lesson the panel replaces the question until
+        // the card is back or the session ends. Without the card the glyph
+        // packs are gone, so the question cannot be read, and a blind answer
+        // would still count. Typing does not close it.
+        char kept[48] = "";
+        const size_t n = state().outbox.gOutbox.size();
+        if (n) snprintf(kept, sizeof kept, "%u reviews kept in RAM.", static_cast<unsigned>(n));
+        dismissOnlyNotice(NoticeAction::CardLostSession, "Put the card back to go on.", kept);
+        return;
+    }
     dismissOnlyNotice(NoticeAction::CardRemoved, "Reviews are kept until the card is back.", "");
 }
 
@@ -549,20 +565,57 @@ bool dismissOnlyNoticeShown() {
     }
 }
 
+namespace {
+
+// STO-05: Esc on the card panel ends the session as the pause menu's End does.
+// Completed reviews stay in the RAM outbox (sent when online, saved when the
+// card is back); a half-answered item is dropped, as on any early end.
+void endSessionWithoutCard() {
+    const kk::Screen base = kk::screenBase(state().screen);
+    if (base == kk::Screen::Review || base == kk::Screen::ReviewSummary) {
+        endReview();
+        return;
+    }
+    kk::screenReset(&state().screen);
+    state().screen.screen = kk::Screen::Home;
+    releaseLessonData();
+}
+
+}  // namespace
+
 void noticeKey(const KeyEvent& e) {
     if (!e.down) return;
-    if (state().ui.gNoticeAction == NoticeAction::NoCard && e.key == Key::Enter) {
-        // STO-05: Enter checks the card again, so a card put back while the
-        // notice was up is mounted now and Home stops saying it is missing. The
-        // boot path (no summary yet) also loads the cache. Still missing: the
-        // notice comes back. Other keys only close it.
+    const NoticeAction shown = state().ui.gNoticeAction;
+    if (shown == NoticeAction::CardLostSession) {
+        // Only Enter and Esc act; a key typed for the answer must not close it.
+        if (e.key != Key::Enter && e.key != Key::Esc) return;
         state().ui.gNoticeActive = false;
         state().ui.gNoticeAction = NoticeAction::None;
         state().display.gDirty = true;
-        if (!state().session.gHaveSummary) {
+        if (e.key == Key::Esc) {
+            endSessionWithoutCard();
+        } else if (!storageCheckCard()) {
+            cardRemovedNotice();  // still missing: the panel stays
+        }
+        return;
+    }
+    if ((shown == NoticeAction::NoCard || shown == NoticeAction::CardRemoved) &&
+        e.key == Key::Enter) {
+        // STO-05: Enter checks the card again. A card put back while the notice
+        // was up is mounted now: Home stops saying it is missing, and a review
+        // goes on with its glyph packs open again and the RAM reviews saved.
+        // The boot path (no summary yet) also loads the cache. Still missing:
+        // the notice comes back. Other keys only close it.
+        state().ui.gNoticeActive = false;
+        state().ui.gNoticeAction = NoticeAction::None;
+        state().display.gDirty = true;
+        if (shown == NoticeAction::NoCard && !state().session.gHaveSummary) {
             retryBoot();  // shows the notice again without the card
         } else if (!storageCheckCard()) {
-            noCardNotice("Insert the card, then press Enter.");
+            if (shown == NoticeAction::NoCard)
+                noCardNotice("Insert the card, then press Enter.");
+            else
+                cardRemovedNotice();
         }
         return;
     }

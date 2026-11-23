@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "platform/StateFs.h"
 #include "render/Blend565.h"
 #include "wk/Crc32.h"
 #include "wk/Utf8.h"
@@ -161,7 +162,13 @@ bool GlyphPack::reopenAfterLoss() const {
     if (!ready_) return false;
     Serial.println("[pack] file handle lost, re-opening");
     GlyphPack* self = const_cast<GlyphPack*>(this);
-    return self->reopen();
+    if (self->reopen()) return true;
+    // STO-05: a pack that cannot be opened again is usually a pulled card. A
+    // draw is often the first thing to touch the card after a pull (typing an
+    // answer), so report it like a failed write: the app turns the card off and
+    // the loop re-check shows the removal notice. The hook touches no file.
+    stateNoteWriteFailure();
+    return false;
 }
 
 bool GlyphPack::readAt(uint32_t offset, uint8_t* out, size_t length) const {

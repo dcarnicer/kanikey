@@ -576,6 +576,29 @@ void storageRecheckAfterWriteFailure() {
     storageCardLost(s.gSuspectFsOk, /*notice=*/true);
 }
 
+void storageProbeTick(uint32_t now) {
+    // STO-05: a review or lesson asks the card every few seconds, so a pull
+    // shows the panel before the next answer is typed. With the card in, this
+    // is one status exchange (milliseconds); a pulled card costs about 2.5 s
+    // once, then the flags are off and the probe stops.
+    static uint32_t lastProbe = 0;
+    StorageState& s = state().storage;
+    if (!s.gFsOk || s.gCardSuspect) return;
+    if (!kk::screenDef(kk::screenBase(state().screen)).sessionActive) return;
+    if (now - lastProbe < kk::kCardProbeMs) return;
+    lastProbe = now;
+    [[maybe_unused]] const uint32_t t0 = millis();
+    const bool ready = kk::stateFsReady();
+#ifdef KANIKEY_DEV
+    // Hardware check: the probe must stay cheap while the card is in.
+    if (!ready || millis() - t0 > 20)
+        Serial.printf("[sd] probe %s in %u ms\n", ready ? "ok" : "failed",
+                      static_cast<unsigned>(millis() - t0));
+#endif
+    if (ready) return;
+    storageCardLost(true, /*notice=*/true);
+}
+
 bool storageCheckCard() {
     StorageState& s = state().storage;
     // Lost (or never there): mount it again; remountCard() saves the RAM outbox

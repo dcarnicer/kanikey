@@ -354,7 +354,8 @@ enum class NoticeAction : uint8_t {
     OutboxFull,
     NeedsKeyboard,  // PD-03: a two-button board refused a keyboard-only action
     NoCard,         // STO-05: reviews or lessons need the card to start
-    CardRemoved,    // STO-05: the card went away mid-session; reviews stay in RAM
+    CardRemoved,    // STO-05: the card went away outside a session; reviews stay in RAM
+    CardLostSession, // STO-05: the card went away in a session; blocks it until Enter or Esc
     CardLowBattery, // STO-05: low battery with reviews held in RAM only
     OutboxMigrate,  // STO-04: the LittleFS outbox could not be moved to the card; kept
 };

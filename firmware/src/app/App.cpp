@@ -1334,6 +1334,7 @@ void loop() {
     if (kk::stateTakeWriteFailure()) storageRecheckAfterWriteFailure();
 
     const uint32_t now = millis();
+    storageProbeTick(now);
     firmwareTick(now);
     // AUD-03: one decode/queue step per loop; it never waits for the speaker.
     audioTick();

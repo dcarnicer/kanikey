@@ -4,6 +4,9 @@
 // headers.
 namespace kk {
 
+// STO-05: how often a review or lesson probes the card (storageProbeTick).
+constexpr unsigned long kCardProbeMs = 3000;
+
 // The card is needed for the state stores (STO-01, S4): reviews and lessons do
 // not start without it.
 bool canStartSession(bool cardReady);

@@ -71,7 +71,8 @@ bool stateReplace(const char* tmp, const char* path, const char* bak);
 // [minBytes, maxBytes]. False when missing, the wrong size or a short read.
 bool stateReadFile(const char* path, size_t minBytes, size_t maxBytes, std::vector<uint8_t>* out);
 
-// STO-05: every state save path calls this when a write fails. It sets a flag
+// STO-05: every state save path calls this when a write fails, and a glyph
+// pack calls it when it cannot reopen its file (a pull seen by a read). It sets a flag
 // the app reads once per loop (stateTakeWriteFailure) to re-check the card, so
 // no store acts on the card from inside its own save. It also calls the hook
 // below at once.

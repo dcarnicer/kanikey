@@ -43,6 +43,9 @@ void storageRecheckAfterWriteFailure();
 // because a pulled card is seen only by a failed access. True when the state
 // store is ready.
 bool storageCheckCard();
+// STO-05: during a review or lesson, probes the card every kCardProbeMs and
+// shows the card panel when it is gone. Called once per loop.
+void storageProbeTick(uint32_t now);
 bool cacheIsStale();
 void cacheStatusLine(char* out, size_t n);
 

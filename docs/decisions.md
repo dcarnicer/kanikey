@@ -1662,7 +1662,20 @@ app still holds. `Enter` on the `No SD card` notice does the same check
 (`retryBoot()` when there is no summary yet), so Home stops showing
 `No SD card` as soon as a card put back is mounted. Other keys only close the
 notice. The subjects cache and the audio cache (index and clips) now report
-their failed writes too.
+their failed writes too, and so does a glyph pack that cannot reopen its file.
+That read is often the first card access after a pull during a review: typing
+an answer draws glyphs. In a review or lesson the loss shows a blocking panel instead of a notice.
+Only `Enter` (check the card; a card put back reopens the packs, saves the RAM
+reviews, and the same question returns) and `Esc` (end the session as
+Pause > End does) act on it. A session also probes the card every 3 s
+(`storageProbeTick`), so the panel shows before the next answer is typed.
+Outside a session the `SD card removed.` notice stays, and `Enter` on it runs
+the same check.
+
+The owner chose the panel on 2026-11-23, after a device run. The dismissable
+notice appeared while an answer was being typed, the next key closed it, and
+the review went on with `no pack` in place of the kanji. A blind answer was
+graded wrong.
 
 **Why:** on the 2026-11-23 device run a card pulled on Home went unseen.
 Nothing touches the card on an idle Home, so the gate still read the old

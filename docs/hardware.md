@@ -1006,6 +1006,14 @@ loop returns in `powerWakeCheck`). A JTAG backtrace showed `loopTask` in
 `powerWakeCheck`, not hung. The fix is in the 2026-11-23 STO-05 entry of
 `docs/decisions.md`. The three items after the second are new.
 
+**2026-11-23 run 3, a pull during a review.** Two answers had been saved
+(10:26:04 and 10:26:10) when the card was pulled. Typing the next answer read
+the font pack, and `[pack] file handle lost, re-opening` failed after seven
+`Select Failed`. The pack closed and every glyph drew `no glyph`. No removal
+notice came: only failed writes reported the card, and the answer was the first
+part of an item, so it wrote nothing. Fixed after: a pack that cannot reopen
+reports the card too, and `Enter` on `SD card removed.` mounts it again.
+
 **2026-11-23 runs 2 and 3 (the fix).** The pull and the remount on Home pass
 (ticked below). At 10:08:52 in run 2 the board dropped off USB and booted again
 as the card came out. No panic or brownout line reached the log. Reopening the
@@ -1035,9 +1043,29 @@ repeat it. Watch for it: a hot pull may dip the supply.
       `[sd] mounted`, and Home shows the counts with no `No SD card` status.
       Without the card the notice returns with `Insert the card, then press
       Enter.`
+- [x] (2026-11-23 run 5: `[sd] probe failed in 2027 ms` and `in 2641 ms`,
+      then `[sd] card gone`; no `[sd] probe` line while the card was in; the
+      panel and the ignored letters seen by the owner) Pull the card during a
+      review without typing: within about 3 s the log
+      shows `[sd] probe failed in N ms` and `[sd] card gone`, and the
+      `SD card removed` panel replaces the question. Letters typed on it do
+      nothing. With the card in, no `[sd] probe` line appears (each probe under
+      20 ms).
+- [x] (2026-11-23 run 5, 11:05:45: `[sd] mounted in 66 ms`, `[pack] font:`,
+      the same question with its kanji; no review had completed while the
+      card was out, so the save line was not exercised) Put the card back and
+      press `Enter` on the panel: `[sd] mounted`, the
+      packs reopen, `[sd] remount: saving N RAM reviews` when reviews were
+      completed while the card was out, and the same question returns with its
+      kanji. Without the card, `Enter` keeps the panel.
+- [x] (2026-11-23 run 5, 11:06:08, then `[sd] mounted` and a new session on
+      Enter at 11:06:13; no completed review was held in RAM) `Esc` on the
+      panel ends the session: Home with `No SD card`, the
+      completed reviews in the RAM outbox (`O`), and they are saved by the next
+      remount.
 - [ ] Pull the card after two answers in a review, finish the session. The
-      `SD card removed.` notice shows once, the session goes on, and the serial
-      log shows `[sd] card gone` with the outbox left in RAM.
+      card panel shows once, and the serial log shows `[sd] card gone` with the
+      outbox left in RAM.
 - [ ] Reinsert the card (no reboot) and press `Enter` on Home (or start a
       session): the remount line `[sd] remount: saving N RAM reviews` appears,
       the outbox is on the card (check with `fs`), and `O` / sync sends it.
@@ -1049,9 +1077,10 @@ repeat it. Watch for it: a hot pull may dip the supply.
 - [ ] The `Battery low` notice needs a real battery below 20% on battery power
       (the sleep check uses the real reading, not `O`): with a low cell, the
       notice shows once with unsaved reviews and no card; it does not repeat.
-- [ ] Glyph packs across a pull: after the removal notice, the review screen
-      falls back to `no pack` (no read on the dead handle); after reinsert
-      (no reboot), `[pack] font:` and `[pack] radicals:` are logged and the
+- [ ] Glyph packs across a pull: if typing reads a pack before the probe runs,
+      the log shows `[pack] file handle lost, re-opening`, then `[sd] card gone`
+      and the card panel. Put the card back and press `Enter` on the panel (no
+      reboot): `[pack] font:` and `[pack] radicals:` are logged and the
       kana/kanji render again.
 - [ ] A failed write with the card still present keeps the outbox unsaved
       (`[sd] write failed; card still present`), and the next review saves it.
