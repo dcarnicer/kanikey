@@ -990,21 +990,59 @@ at sector 0x0d1000; the ROM loader (`--no-stub`) reads it.
 
 ## STO-05 hardware checks (pending)
 
-Host build: review (native tests `run_sto05_tests`, 9 cases). Not run on the
-device yet. Tick each item with the serial line and the result.
+Host build: review (native tests `run_sto05_tests`, 9 cases). Tick each item
+with the serial line and the result.
+
+**2026-11-23 run (image `ccc792a`, failed, fixed after).** The card was pulled
+on Home, then Enter was pressed with 453 reviews due. Nothing had touched the
+card, so the gate still read `gFsOk` and a review started at 09:03:30. Every
+access then waited about 0.5 s per `sdSelectCard(): Select Failed`. In order,
+the journal open, `audio/index.tmp`, `cache.tmp` (twice), `subjects.tmp` and
+three clips failed; the clips cost three TLS handshakes and 9 s. Then
+`[review] batch reload after the clip downloads failed`, and `[sd] card gone` at
+09:04:15, 61 s after the pull. No answer was given and nothing was sent. The
+panel blanked at 09:04:59, and the `alive` lines stop while it is blank (the
+loop returns in `powerWakeCheck`). A JTAG backtrace showed `loopTask` in
+`powerWakeCheck`, not hung. The fix is in the 2026-11-23 STO-05 entry of
+`docs/decisions.md`. The three items after the second are new.
+
+**2026-11-23 runs 2 and 3 (the fix).** The pull and the remount on Home pass
+(ticked below). At 10:08:52 in run 2 the board dropped off USB and booted again
+as the card came out. No panic or brownout line reached the log. Reopening the
+port resets the board, so the first reset cause was lost. Run 3's pull did not
+repeat it. Watch for it: a hot pull may dip the supply.
 
 - [ ] Boot without a card: Home opens with `No SD card: reviews need it`; `R`
       and `L` show the `No SD card` notice and do not start; Settings opens
       with defaults; `Enter` on Home re-checks the card and shows the notice
       again while it is absent.
-- [ ] Boot without a card, then insert the card and press `Enter` on Home: the
-      status clears, the outbox and cache load, and the Home counts appear.
+- [x] (2026-11-23 run 2: `[sd] mount failed in 1252 ms`, then
+      `[sd] mounted in 66 ms`, `[cache] loaded: 20 cached assignments`, sync
+      complete) Boot without a card, then insert the card and press `Enter` on
+      Home: the status clears, the outbox and cache load, and the Home counts
+      appear.
+- [x] (2026-11-23 runs 2 and 3: five `Select Failed`, then `[sd] card gone`
+      2.5 s after the first; no review fetch) Pull the card on Home (no reboot)
+      and press `Enter` with reviews due: `[sd] card gone` a few seconds later,
+      the `Reviews need the SD card.` notice, no review fetch, and Home shows
+      `No SD card: reviews need it`.
+- [x] (2026-11-23 run 2: `[sd] mounted in 65 ms`, `[review] session with 20
+      items` in the same second) Put it back and press `Enter` again:
+      `[sd] mounted`, then the review starts.
+- [x] (2026-11-23 run 3, 10:24:31: `[sd] mounted in 66 ms`, Home without the
+      red status; the no-card branch not run) Put it back while the
+      `No SD card` notice is up and press `Enter` on the notice:
+      `[sd] mounted`, and Home shows the counts with no `No SD card` status.
+      Without the card the notice returns with `Insert the card, then press
+      Enter.`
 - [ ] Pull the card after two answers in a review, finish the session. The
       `SD card removed.` notice shows once, the session goes on, and the serial
       log shows `[sd] card gone` with the outbox left in RAM.
-- [ ] Reinsert the card (no reboot), then the remount line
-      `[sd] remount: saving N RAM reviews` appears, the outbox is on the card
-      (check with `fs`), and `O` / sync sends it.
+- [ ] Reinsert the card (no reboot) and press `Enter` on Home (or start a
+      session): the remount line `[sd] remount: saving N RAM reviews` appears,
+      the outbox is on the card (check with `fs`), and `O` / sync sends it.
+      Only the first failed write after the pull waits on the card; the
+      journal and snapshot writes after it are skipped.
 - [ ] Pull the card with unsaved reviews and wait past the idle-sleep time
       (dev image: `Z 30`, then `O` for the simulated battery, as in FIX-12): no
       `[power] idle sleep` in the log and the device stays awake.
