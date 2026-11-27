@@ -6,6 +6,8 @@ __pycache__/
 # PlatformIO
 .pio/
 firmware/.pio/
+# The checkout's PlatformIO core ([platformio] core_dir in firmware/platformio.ini).
+firmware/.platformio-core/
 # Written into firmware/ by pioarduino for a memory-tuned custom_sdkconfig build
 # ([mem_tuned] in firmware/platformio.ini): scaffold, generated SDK config, deps lock.
 firmware/.dummy/

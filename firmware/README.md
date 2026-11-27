@@ -155,9 +155,19 @@ section of `platformio.ini` (MEM-02, [docs/spec/12-memory.md](../docs/spec/12-me
 PlatformIO rebuilds the ESP32-S3 Arduino core libraries with that section's
 `custom_sdkconfig` and `custom_component_remove`, and reuses them afterwards.
 
+- **Own PlatformIO core:** `platformio.ini` sets `[platformio] core_dir` to
+  `firmware/.platformio-core` (git-ignored), so every env of this project
+  (`native` too) uses that core and not the global `~/.platformio`. pioarduino
+  rebuilds the framework inside the core and reinstalls the
+  `framework-arduinoespressif32` packages, which the official espressif32
+  platform installs under the same name, so a core shared with other projects
+  breaks one of them. An exported `PLATFORMIO_CORE_DIR` overrides the ini line.
+  A new checkout or worktree starts with an empty core: the first build downloads
+  the platform and its tools (about 5 GB) and rebuilds the tuned core. Do not use
+  `git clean -fdX` (it removes the core too).
 - **First build:** a cold build of the core and the firmware took about 2 min
   (Apple silicon, 8+ cores, 2026-11-20). The rebuilt core is stored in
-  `~/.platformio/packages/framework-arduinoespressif32-libs/esp32s3`.
+  `firmware/.platformio-core/packages/framework-arduinoespressif32-libs/esp32s3`.
 - **Cached build:** about 40 s for `cardputer-adv` when nothing changed.
 - **Switching to PaperDIY costs a rebuild.** PaperDIY (octal PSRAM) uses the
   prebuilt libs. The core is one directory per chip, so every switch between
@@ -168,13 +178,16 @@ PlatformIO rebuilds the ESP32-S3 Arduino core libraries with that section's
   `"CORE_DEBUG_LEVEL" redefined [-Werror]` (the dev env's level-1 flag reaches
   the core build). Once the core is back, `-dev` builds normally.
 - **Use PlatformIO Core 6.1.19**, the CI pin (`pip install platformio==6.1.19`).
-  Without touching a global 6.2 install: `uvx --from platformio==6.1.19 pio run -e cardputer-adv`.
+  Locally, the core's own penv has it: `.platformio-core/penv/bin/pio run -e cardputer-adv`
+  (cwd: `firmware/`). Before the penv exists (a new core), or without it:
+  `uvx --from platformio==6.1.19 pio run -e cardputer-adv`. Never build this
+  project with a PlatformIO 6.2 `pio` (for example a global install).
   The platform needs `>=6.1.19`. PlatformIO Core 6.2.0 fails at the ESP32-S3 link
   with `No module named 'SCons.Tool.FortranCommon'` (seen on macOS, 2026-11-20).
   PlatformIO 6.2 loads its own SCons outside the penv path, and the platform's
   `penv_setup.py` removes that path.
 - **Pin the penv's PlatformIO Core too.** A core rebuild ends in a second
-  `pio run` taken from pioarduino's penv (`~/.platformio/penv`). A new penv gets
+  `pio run` taken from pioarduino's penv (`firmware/.platformio-core/penv`). A new penv gets
   the newest `pioarduino` from PyPI (6.2.x), which fails with the same
   `FortranCommon` error (CI, 2026-11-20). `scripts/pin_penv_core.py` creates
   the penv with 6.1.19 and the platform keeps it. Run it with the Python that
@@ -185,8 +198,9 @@ PlatformIO rebuilds the ESP32-S3 Arduino core libraries with that section's
   uvx --from platformio==6.1.19 python scripts/pin_penv_core.py
   ```
 
-  CI runs it before every build. Run it again whenever the penv is recreated
-  (a new `~/.platformio` or a Python upgrade).
+  The script finds the core as PlatformIO does (`PLATFORMIO_CORE_DIR`, else
+  `core_dir` in `platformio.ini`). CI runs it before every build. Run it again
+  whenever the penv is recreated (a new `firmware/.platformio-core` or a Python upgrade).
 - **macOS CMake:** the first-build CMake configure needed no pin here. It uses the
   platform's bundled `tool-cmake` (4.0.3), not Homebrew's CMake.
 - **Stale scaffold:** if an interrupted rebuild fails with

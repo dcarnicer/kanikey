@@ -586,7 +586,8 @@ The image does not need it: a blank LittleFS is skipped, not formatted.
 
 ```sh
 # optional, only for a device with nothing to keep (0x610000 + 0x1F0000 = 0x800000)
-~/.platformio/penv/bin/python ~/.platformio/packages/tool-esptoolpy/esptool.py \
+# (cwd: firmware/; .platformio-core is the project's PlatformIO core)
+.platformio-core/penv/bin/python .platformio-core/packages/tool-esptoolpy/esptool.py \
   --chip esp32s3 --port /dev/cu.usbmodemXXXX erase_region 0x610000 0x1F0000
 
 # flash the image, the table, the boot loader and boot_app0 (cwd: firmware/)
@@ -665,7 +666,7 @@ After the migration the card holds everything. A backup is a copy of
 Wi-Fi again (§10.1).
 
 `esptool` arguments: `erase_region <address> <size>` in esptool 4.9.0
-(`~/.platformio/packages/tool-esptoolpy`). The same arguments work with
+(`firmware/.platformio-core/packages/tool-esptoolpy`). The same arguments work with
 `python3 -m esptool` from a pip install.
 
 ---

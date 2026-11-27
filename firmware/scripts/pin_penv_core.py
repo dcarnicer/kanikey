@@ -1,4 +1,4 @@
-# Pins the PlatformIO Core inside pioarduino's penv (~/.platformio/penv) to 6.1.19.
+# Pins the PlatformIO Core inside pioarduino's penv (<core>/penv) to 6.1.19.
 #
 # When it rebuilds the memory-tuned core ([mem_tuned] in platformio.ini), the
 # pioarduino platform finishes the build with a second `pio run` taken from that
@@ -8,10 +8,15 @@
 # keeps a penv that already satisfies >=6.1.19, so creating it first with 6.1.19
 # is enough.
 #
+# The core is the one PlatformIO uses for this project: PLATFORMIO_CORE_DIR if
+# it is set, else [platformio] core_dir in firmware/platformio.ini
+# (firmware/.platformio-core), else ~/.platformio.
+#
 # Run it with the interpreter that runs `pio`, before `pio run`. The platform
 # recreates a penv built with another Python minor version.
 #
 #   python3 scripts/pin_penv_core.py
+import configparser
 import os
 import subprocess
 import sys
@@ -19,6 +24,21 @@ from pathlib import Path
 
 CORE = "6.1.19"
 PROBE = "import sys, platformio; print('%d.%d' % sys.version_info[:2], platformio.__version__)"
+FIRMWARE = Path(__file__).resolve().parents[1]
+
+
+def project_core_dir():
+    # The same choice as PlatformIO: the environment variable wins over the ini.
+    if os.environ.get("PLATFORMIO_CORE_DIR"):
+        return Path(os.environ["PLATFORMIO_CORE_DIR"]).expanduser()
+    ini = configparser.ConfigParser(interpolation=None)
+    ini.read(FIRMWARE / "platformio.ini", encoding="utf-8")
+    value = ini.get("platformio", "core_dir", fallback="").strip()
+    if not value:
+        return Path.home() / ".platformio"
+    path = Path(value.replace("${PROJECT_DIR}", str(FIRMWARE))).expanduser()
+    # PlatformIO resolves a relative core_dir from the project directory.
+    return path if path.is_absolute() else FIRMWARE / path
 
 
 def penv_python(penv):
@@ -36,7 +56,7 @@ def probe(python):
 
 
 def main():
-    core_dir = Path(os.environ.get("PLATFORMIO_CORE_DIR") or Path.home() / ".platformio")
+    core_dir = project_core_dir()
     penv = core_dir / "penv"
     python = penv_python(penv)
     want = ("%d.%d" % sys.version_info[:2], CORE)
