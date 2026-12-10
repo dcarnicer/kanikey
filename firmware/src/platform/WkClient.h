@@ -34,6 +34,11 @@ struct WkResponse {
 using WkMemHook = void (*)();
 void wkSetRequestHooks(WkMemHook before, WkMemHook after);
 
+// MEM-32: called before a request when the Wi-Fi link is down (the idle policy
+// turned it off). It should rejoin and return whether the link is up.
+using WkLinkHook = bool (*)();
+void wkSetLinkHook(WkLinkHook hook);
+
 // A sequence of requests on one TLS connection. While a session is active,
 // request() reuses one WiFiClientSecure with HTTP/1.1 and Connection:
 // keep-alive; wkSessionEnd() stops it. Nested begin/end pairs are allowed and
@@ -42,6 +47,10 @@ void wkSetRequestHooks(WkMemHook before, WkMemHook after);
 bool wkSessionBegin();
 void wkSessionEnd();
 bool wkSessionActive();
+// MEM-32: closes the shared clients so no TLS context is left holding heap
+// before the Wi-Fi link goes off. False (and nothing closed) while a session is
+// open: the caller must not turn the link off then.
+bool wkResetClients();
 
 // RAII form of the pair above, for a function that issues several requests.
 // Destructors do not throw, so this is safe on every return path.

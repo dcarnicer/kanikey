@@ -1831,3 +1831,53 @@ after the first handshake went from 34,804 to 53,236 B. Details in
 "HTTPS for Get decks: embedded root CAs", that this file does not contain. The
 steps are the ones above; the header now points here.
 
+
+---
+
+## 2026-12-11 — MEM-32: the Wi-Fi link follows use, not the session
+
+**Decision:** before this change the link stayed up from the first sync until
+the board's light sleep switched it off. Now it stays up only while something
+uses it and goes off after an idle timeout counted from the last network use
+(a join, any WaniKani request, a clip download): 60 s on Home, 30 s on a review
+or lesson screen (`kWifiIdleOffHomeMs`, `kWifiIdleOffReviewMs` in
+`wk/WifiPolicy.h`; constants, not settings). It never goes off while a sync job,
+a WkClient keep-alive session, an audio burst, the review send loop, an OTA
+step, the setup portal or the Wi-Fi setup screens, or the asset server is
+active. Before every off (idle, light sleep, deep sleep) the WkClient session
+check passes and both shared clients are closed (`wkResetClients()`), so no TLS
+context holds heap across `WIFI_OFF`. Any request while the link is down calls a
+hook that rejoins first (`wkSetLinkHook`); the lesson start, review start,
+practice and critical-list fetches call `wifiEnsure()`, and the journal's
+`offline` flag uses `wifiReachable()`, so an idle-off is not recorded as
+"answered offline".
+
+**Why not "keep it up for the whole review":** on the 2026-12-10 device runs the
+STA link costs ~51 KB of free heap (188,420 to 137,504 at `wifi begin`) and a
+review question with the link off has 86-92 KB free and a 32-39 KB largest
+block. A link kept for a 20-minute review would leave ~40 KB, short of a TLS
+handshake plus the summary send. A rejoin costs about 3.5 s (join ~2.3 s, TLS
+~1.2 s), paid once per burst of use, so the timeouts only need to bridge the
+gaps inside one burst: a sync, its clip drain and the next action on Home
+(60 s), and the send loop of a review (30 s; the Immediately policy sends every
+answer, which keeps the link up by itself, the At end and Every 5 policies let
+it drop between sends and rejoin once for each send). Home gets the longer
+value because there is heap to spare there and the follow-up is a human action.
+
+**Fast rejoin:** the channel and BSSID of the last successful join are kept in
+RTC memory (`RTC_DATA_ATTR`, 16 B, so a reminder wake benefits too, a power-on
+clears it) together with a CRC of the SSID. The next join passes them to
+`WiFi.begin()`, which skips the scan; it gets up to 6 s (a third of the join
+budget at most). On failure the hint is dropped (`[wifi] fast rejoin ch N
+failed`) and the old two-attempt scan join runs; a scan success stores a new
+hint. A hint for another SSID, channel 0 or above 14, or an all-zero/all-FF
+BSSID is never used. The password is not stored.
+
+**Unchanged:** reminders, the setup portal and deep sleep behave as before;
+the board's light sleep still switches the radio off itself, now after the
+policy closed the clients.
+
+**Log lines:** `[wifi] idle off after N s`, `[wifi] off before light sleep` /
+`off before deep sleep`, `[wifi] rejoin after idle off`,
+`[wifi] fast rejoin ch X ok|failed (N ms)`, `[wifi] connected in N ms (fast)`.
+Spec row: `docs/spec/12-memory.md`, MEM-32.

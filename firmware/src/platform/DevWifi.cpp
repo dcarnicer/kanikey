@@ -9,6 +9,7 @@
 
 #include "platform/DevToken.h"
 #include "platform/HeapMark.h"
+#include "wk/WifiPolicy.h"
 
 namespace kk {
 
@@ -53,6 +54,36 @@ kk::WifiSecurity securityFromAuth(wifi_auth_mode_t auth) {
     }
 }
 
+// MEM-32: the AP of the last successful join. RTC memory keeps it across deep
+// sleep (a reminder wake rejoins fast too); a power-on starts empty. Another
+// SSID, a bad value or a failed fast attempt drops it.
+RTC_DATA_ATTR kk::WifiHint gHint;
+uint32_t gLastUseMs = 0;
+
+void rememberAp(const String& ssid) {
+    const uint8_t* bssid = WiFi.BSSID();
+    if (!bssid) return;
+    gHint = kk::wifiHintFromJoin(ssid.c_str(), static_cast<uint8_t>(WiFi.channel()), bssid);
+}
+
+// One attempt on the remembered channel and BSSID: no scan, so it is short.
+bool fastRejoin(const String& ssid, const String& pass, uint32_t budgetMs) {
+    const uint32_t t0 = millis();
+    const uint32_t limit = kk::wifiFastTimeoutMs(budgetMs);
+    WiFi.begin(ssid.c_str(), pass.length() ? pass.c_str() : nullptr, gHint.channel, gHint.bssid,
+               true);
+    while (WiFi.status() != WL_CONNECTED && millis() - t0 < limit) delay(50);
+    const bool ok = WiFi.status() == WL_CONNECTED;
+    Serial.printf("[wifi] fast rejoin ch %u %s (%u ms)\n", static_cast<unsigned>(gHint.channel),
+                  ok ? "ok" : "failed", static_cast<unsigned>(millis() - t0));
+    if (!ok) {
+        if (kk::wifiForgetHintAfterFastFail()) gHint = kk::WifiHint{};
+        WiFi.disconnect(false);
+        delay(100);
+    }
+    return ok;
+}
+
 bool joinNetwork(const String& ssid, const String& pass, uint32_t timeoutMs,
                  kk::WifiLinkStatus* lastStatus, bool* timedOut) {
     Serial.printf("[wifi] joining \"%s\"\n", ssid.c_str());
@@ -60,6 +91,21 @@ bool joinNetwork(const String& ssid, const String& pass, uint32_t timeoutMs,
     WiFi.setAutoReconnect(false);
     kk::devHeapMark("wifi sta");
     WiFi.mode(WIFI_STA);
+
+    if (kk::wifiFirstJoinMode(gHint, ssid.c_str()) == kk::WifiJoinMode::FastRejoin) {
+        const uint32_t t0 = millis();
+        if (fastRejoin(ssid, pass, timeoutMs)) {
+            kk::devHeapMark("wifi up");
+            Serial.printf("[wifi] connected in %u ms (fast), ip %s, rssi %d dBm\n",
+                          static_cast<unsigned>(millis() - t0), WiFi.localIP().toString().c_str(),
+                          WiFi.RSSI());
+            gLastUseMs = millis();
+            if (lastStatus) *lastStatus = kk::WifiLinkStatus::Connected;
+            if (timedOut) *timedOut = false;
+            return true;
+        }
+        timeoutMs = timeoutMs > (millis() - t0) ? timeoutMs - (millis() - t0) : 2000;
+    }
 
     // The first join after a cold boot sometimes sits in WL_DISCONNECTED until
     // the driver's scan settles. Two attempts with a clean radio in between
@@ -91,6 +137,8 @@ bool joinNetwork(const String& ssid, const String& pass, uint32_t timeoutMs,
             Serial.printf("[wifi] connected in %u ms (attempt %d), ip %s, rssi %d dBm\n",
                           static_cast<unsigned>(millis() - t0), attempt + 1,
                           WiFi.localIP().toString().c_str(), WiFi.RSSI());
+            rememberAp(ssid);
+            gLastUseMs = millis();
             if (lastStatus) *lastStatus = kk::WifiLinkStatus::Connected;
             if (timedOut) *timedOut = false;
             return true;
@@ -199,6 +247,8 @@ void DevWifi::disconnect() {
 }
 
 String DevWifi::ip() { return WiFi.localIP().toString(); }
+void DevWifi::noteUse() { gLastUseMs = millis(); }
+uint32_t DevWifi::lastUseMs() { return gLastUseMs; }
 int DevWifi::rssi() { return WiFi.RSSI(); }
 bool DevWifi::connected() { return WiFi.status() == WL_CONNECTED; }
 

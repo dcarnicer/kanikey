@@ -13,6 +13,7 @@
 #include "app/AboutScreen.h"
 #include "app/App.h"
 #include "app/AppState.h"
+#include "app/WifiPolicyController.h"
 #include "app/AppUi.h"
 #include "app/AudioController.h"
 #include "app/BootScreen.h"
@@ -916,7 +917,7 @@ void startReview() {
     // the assignments left in a previous batch. When online, fetch it before
     // loading the cached subjects; only a failed fetch falls back to the cache.
     const bool explicitOrder = reviewOrderStrategy() != kk::ReviewOrderStrategy::Account;
-    const bool online = kk::DevWifi::connected();
+    const bool online = wifiEnsure();
     const bool fetchDue = explicitOrder && online;
     if (!fetchDue && state().cache.gBatch.assignments.empty() && state().cache.gBatchEvicted)
         loadCachedBatch();

@@ -34,6 +34,7 @@
 #include "app/SettingsController.h"
 #include "app/SettingsScreen.h"
 #include "app/SetupController.h"
+#include "app/WifiPolicyController.h"
 #include "app/SetupScreen.h"
 #include "app/StatsController.h"
 #include "app/StatsScreen.h"
@@ -280,6 +281,9 @@ bool powerTick(uint32_t now) {
         !lightSleepBusy && lightSleepEnabled()) {
         const bool reviewOpen = reviewScreenOpen();
         const kk::SleepDuringReview policy = reviewSleepPolicy();
+        // MEM-32: nothing keeps the link up through a light sleep; the HTTP
+        // clients end first, the board then switches the radio off.
+        wifiPolicyTurnOff("off before light sleep");
         if (lightSleepUntilDeadline(blankMs, sleepMs, reviewOpen, policy)) return false;
         // A timer wake brought the panel back; the sleep check below owns it
         // now. Recompute the idle age because the CPU was asleep.
@@ -327,6 +331,7 @@ bool powerTick(uint32_t now) {
         }
         saveCacheSnapshot();
         firmwareBeforeSleep();
+        wifiPolicyTurnOff("off before deep sleep");
         const kk::Summary* summary =
             state().session.gHaveSummary ? &state().session.gSummary : nullptr;
 #if defined(TGC_BOARD_PAPERDIY)
