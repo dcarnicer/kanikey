@@ -208,13 +208,16 @@ static void test_feedback_reading_groups_and_labels() {
     c.typed = "じょう";
     c.answers = {"じょう", "せい", "", "うえ"};
     const std::vector<FeedbackPiece> pieces = buildFeedbackPieces(c);
-    TEST_ASSERT_EQUAL_STRING("Y", pieces[0].text.c_str());
-    TEST_ASSERT_EQUAL_STRING("A", pieces[2].text.c_str());
-    TEST_ASSERT_TRUE(pieces[3].face == FeedbackFace::Japanese && pieces[3].newline);
-    TEST_ASSERT_EQUAL_STRING(" / ", pieces[4].gap.c_str());
+    // FIX-29: the reading part keeps the whole labels, never "Y" / "A". Each
+    // Latin word is its own piece: "You" "typed" [typed] "Answer" [answers].
+    TEST_ASSERT_EQUAL_STRING("You", pieces[0].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("typed", pieces[1].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("Answer", pieces[3].text.c_str());
+    TEST_ASSERT_TRUE(pieces[4].face == FeedbackFace::Japanese && pieces[4].newline);
+    TEST_ASSERT_EQUAL_STRING(" / ", pieces[5].gap.c_str());
     // An empty token is the on'yomi / kun'yomi break: four spaces, not " / ".
-    TEST_ASSERT_EQUAL_STRING("    ", pieces[5].gap.c_str());
-    TEST_ASSERT_EQUAL_STRING("うえ", pieces[5].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("    ", pieces[6].gap.c_str());
+    TEST_ASSERT_EQUAL_STRING("うえ", pieces[6].text.c_str());
 }
 
 static void test_feedback_builder_splits_japanese_and_latin_words() {
@@ -239,14 +242,14 @@ static void test_feedback_pending_romaji_tail_is_latin() {
     c.typed = std::string("あ") + "k";
     c.answers = {"あか"};
     const std::vector<FeedbackPiece> pieces = buildFeedbackPieces(c);
-    // Y, あ (Japanese), k (Latin, no gap), A, あか
-    TEST_ASSERT_EQUAL_UINT(5, pieces.size());
-    TEST_ASSERT_EQUAL_STRING("あ", pieces[1].text.c_str());
-    TEST_ASSERT_TRUE(pieces[1].face == FeedbackFace::Japanese);
-    TEST_ASSERT_EQUAL_STRING("k", pieces[2].text.c_str());
-    TEST_ASSERT_TRUE(pieces[2].face == FeedbackFace::Latin);
-    TEST_ASSERT_EQUAL_STRING("", pieces[2].gap.c_str());
-    TEST_ASSERT_TRUE(pieces[2].tone == FeedbackTone::Typed);
+    // You, typed, あ (Japanese), k (Latin, no gap), Answer, あか
+    TEST_ASSERT_EQUAL_UINT(6, pieces.size());
+    TEST_ASSERT_EQUAL_STRING("あ", pieces[2].text.c_str());
+    TEST_ASSERT_TRUE(pieces[2].face == FeedbackFace::Japanese);
+    TEST_ASSERT_EQUAL_STRING("k", pieces[3].text.c_str());
+    TEST_ASSERT_TRUE(pieces[3].face == FeedbackFace::Latin);
+    TEST_ASSERT_EQUAL_STRING("", pieces[3].gap.c_str());
+    TEST_ASSERT_TRUE(pieces[3].tone == FeedbackTone::Typed);
 }
 
 static void test_feedback_warning_shows_only_the_message() {

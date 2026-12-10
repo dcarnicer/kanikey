@@ -32,6 +32,7 @@ Every item below was found and reproduced in the 2026-11-01 review of the firmwa
 | FIX-26 | Cache store: noisy error log and rename order | P3 | S | none | 0a | done |
 | FIX-27 | Subject cache save aborts with bad_alloc | P0 | M | none | 0a | done |
 | FIX-28 | SD card and display share one SPI bus mutex | P1 | S | none | 0b | done |
+| FIX-29 | Reading feedback cuts the labels to `Y` and `A` | P2 | S | none | 0a | review |
 
 ### FIX-01 — OTA cannot follow GitHub's redirect
 
@@ -912,6 +913,30 @@ flow evicts the batch first, so only the dev command is affected.
 **Acceptance.**
 - [x] A review drawn without the canvas does not freeze.
 - [x] The boot log has no `addApbChangeCallback(): duplicate` line.
+
+---
+
+### FIX-29 — Reading feedback cuts the labels to `Y` and `A`
+
+- **Priority:** P2
+- **Size:** S
+- **Depends on:** none
+- **Touches:** `firmware/src/wk/FeedbackLayout.cpp` `buildFeedbackPieces()`, comment in `FeedbackLayout.h`, `firmware/test/test_wk/test_feedback.cpp`
+- **Settings:** none
+
+**Problem / goal.** On the CORRECT feedback for 人 (reading じん、にん, large answer font) the grey labels were drawn as `Y` and `A`, not `You typed` and `Answer`. The one-letter labels were a space saver from the fixed-height layout that predates the wrapping feedback (be1fcdc), where the reading part had only 136 px. The wrapping layout no longer needs them, so the other frames show the labels in full and the reading frame should too.
+
+**Behaviour.** The reading part draws `You typed` and `Answer` like every other part. The rows still wrap as before; the answer rows and the typed row are unchanged.
+
+**Design.** `buildFeedbackPieces()` no longer switches the two labels on `FeedbackContent::japanese`. The field stays for the callers.
+
+**Tests.** Native: `test_feedback_reading_groups_and_labels` expects the words `You`, `typed`, `Answer` (each Latin word is its own piece) in place of `Y` and `A`; `test_feedback_pending_romaji_tail_is_latin` expects the full labels too. Hardware: review a kanji reading (人, type `jin`, CORRECT): the labels read `You typed` and `Answer`; the 小学生 vocab and a radical NOT QUITE frame are unchanged.
+
+**Docs.** This entry.
+
+**Acceptance.**
+- [ ] The reading CORRECT frame for 人 shows `You typed` and `Answer` in full.
+- [ ] Native feedback tests pass.
 
 ---
 

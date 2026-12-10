@@ -206,9 +206,12 @@ std::vector<FeedbackPiece> buildFeedbackPieces(const FeedbackContent& c) {
         return out;
     }
 
-    appendText(out, c.japanese ? "Y" : "You typed", FeedbackTone::Label, true, "");
+    // The labels are whole words for every part. The rows wrap, so the reading
+    // part has no reason to cut them to "Y" / "A" (that was the fixed-width
+    // layout's space saver, FIX-29).
+    appendText(out, "You typed", FeedbackTone::Label, true, "");
     appendText(out, blank(c.typed) ? "-" : c.typed, FeedbackTone::Typed, true, "");
-    appendText(out, c.japanese ? "A" : "Answer", FeedbackTone::Label, true, "");
+    appendText(out, "Answer", FeedbackTone::Label, true, "");
 
     const FeedbackTone answerTone = c.correct ? FeedbackTone::Right : FeedbackTone::Wrong;
     bool first = true;
