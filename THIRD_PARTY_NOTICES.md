@@ -106,6 +106,14 @@ PlatformIO. They are MIT-licensed and are not vendored in this repository.
 `tools/mockups/render.py` embeds the Font0/Font2/Font4 bitmap tables from
 M5GFX for the screen renders; those tables keep the M5GFX MIT notice.
 
+## NimBLE-Arduino — Apache-2.0 (BT-01 probe only)
+
+The `cardputer-adv-bt` probe image fetches
+[NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino) 2.5.2 (Apache-2.0)
+with PlatformIO. It is not vendored and is not in any other image. KaniKey's
+BLE HID code in `firmware/src/platform/BleKeyboard.cpp` is written against its
+API and copies no example code.
+
 ## minimp3 — CC0 1.0
 
 AUD-03 vendors [minimp3](https://github.com/lieff/minimp3) in
