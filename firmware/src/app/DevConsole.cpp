@@ -197,6 +197,8 @@ void seedDevCache() {
     addAssignment(1004, 4, kk::SubjectType::Kanji);
     addAssignment(1005, 5, kk::SubjectType::Vocabulary);
     addAssignment(1006, 6, kk::SubjectType::Vocabulary);
+    addAssignment(1007, 7, kk::SubjectType::Vocabulary);
+    addAssignment(1008, 8, kk::SubjectType::Vocabulary);
 
     kk::SubjectCache subjects;
     subjects.meta = snapshot.meta;
@@ -269,6 +271,27 @@ void seedDevCache() {
     photograph.meanings = {{"photograph", true, true}};
     photograph.readings = {{"しゃしん", true, true, kk::ReadingType::Kunyomi}};
     subjects.subjects.push_back(photograph);
+    // Latin-1 synonym checks (accents draw with the GLCD font and are ignored
+    // in answers, so "razon" and "cancion" are typed without the accent). The
+    // Spanish synonyms are study-material synonyms, merged into meaningSynonyms.
+    kk::Subject reason;
+    reason.id = 7;
+    reason.type = kk::SubjectType::Vocabulary;
+    reason.level = 1;
+    reason.characters = "理由";
+    reason.meanings = {{"reason", true, true}};
+    reason.readings = {{"りゆう", true, true, kk::ReadingType::Kunyomi}};
+    reason.meaningSynonyms = {"razón"};
+    subjects.subjects.push_back(reason);
+    kk::Subject song;
+    song.id = 8;
+    song.type = kk::SubjectType::Vocabulary;
+    song.level = 1;
+    song.characters = "歌";
+    song.meanings = {{"song", true, true}};
+    song.readings = {{"うた", true, true, kk::ReadingType::Kunyomi}};
+    song.meaningSynonyms = {"canción"};
+    subjects.subjects.push_back(song);
 
     auto stats = [](kk::Subject& s, uint32_t meaningCorrect, uint32_t meaningIncorrect,
                     uint32_t readingCorrect, uint32_t readingIncorrect,

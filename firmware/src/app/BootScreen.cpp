@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <string>
 
+#include "ui/Text.h"
 #include "ui/UiFont.h"
 
 namespace kk::app {
@@ -15,7 +16,7 @@ void drawBootLine(lgfx::LovyanGFX& d, const char* text, int x, int y, uint16_t f
     ui::applyFont(d, ui::UiFont::Base);
     d.setTextColor(fg, ui::kBg);
     std::string s = text;
-    while (s.size() > 1 && d.textWidth(s.c_str()) > 224) s.pop_back();
+    ui::trimBackToWidth(d, s, 224);
     d.drawString(s.c_str(), x, y);
 }
 
@@ -35,7 +36,7 @@ void drawBootScreen(lgfx::LovyanGFX& d, const BootView& view) {
         snprintf(right, sizeof right, "%d%%", view.batteryPercent);
     else
         snprintf(right, sizeof right, "USB");
-    d.setTextFont(1);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(view.batteryPercent >= 0 && view.batteryPercent < 20 ? ui::kWarn : ui::kDim,
                    ui::kBg);
     d.setTextDatum(lgfx::top_right);

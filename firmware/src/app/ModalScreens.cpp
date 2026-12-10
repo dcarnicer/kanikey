@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include "app/ButtonHint.h"
+#include "ui/Text.h"
 #include "ui/UiFont.h"
 #include "wk/PauseRows.h"
 
@@ -17,7 +18,7 @@ void drawPauseScreen(lgfx::LovyanGFX& d, const PauseView& view) {
     ui::applyFont(d, ui::UiFont::Title);
     d.setTextColor(ui::kBrand, ui::kBg);
     d.drawString("KaniKey", 6, 2);
-    d.setTextFont(1);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kDim, ui::kBg);
     d.drawString("paused", 7, 22);
 
@@ -61,7 +62,7 @@ void drawLowBatteryScreen(lgfx::LovyanGFX& d, const LowBatteryView& view) {
     ui::applyFont(d, ui::UiFont::Title);
     d.setTextColor(ui::kBrand, ui::kBg);
     d.drawString("KaniKey", 6, 2);
-    d.setTextFont(1);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kWarn, ui::kBg);
     d.drawString("battery low", 7, 22);
 
@@ -79,7 +80,7 @@ void drawLowBatteryScreen(lgfx::LovyanGFX& d, const LowBatteryView& view) {
     d.drawString(view.lessonAction ? "A lesson batch may not finish."
                                    : "A review session may not finish.",
                  8, 86);
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kDim, ui::kBg);
     d.drawString("Connect power or continue anyway.", 8, 102);
     d.setTextColor(ui::kFaint, ui::kBg);
@@ -93,7 +94,7 @@ void drawWorkloadScreen(lgfx::LovyanGFX& d, const WorkloadView& view) {
     ui::applyFont(d, ui::UiFont::Title);
     d.setTextColor(ui::kBrand, ui::kBg);
     d.drawString("KaniKey", 6, 2);
-    d.setTextFont(1);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kWarn, ui::kBg);
     d.drawString("workload check", 7, 22);
 
@@ -130,7 +131,7 @@ void drawLessonStartScreen(lgfx::LovyanGFX& d, const LessonStartView& view) {
     }
 
     if (view.failed) {
-        d.setTextFont(1);
+        d.setFont(ui::latinGlcdFont());
         d.setTextColor(ui::kWarn, ui::kBg);
         d.drawString("Could not start", 8, 42);
         ui::applyFont(d, ui::UiFont::Small);
@@ -142,7 +143,7 @@ void drawLessonStartScreen(lgfx::LovyanGFX& d, const LessonStartView& view) {
         int y = 70;
         for (size_t i = 0; i < view.failedItems.size() && i < 3; ++i) {
             std::string line = view.failedItems[i];
-            while (line.size() > 1 && d.textWidth(line.c_str()) > 224) line.pop_back();
+            ui::trimBackToWidth(d, line, 224);
             d.setTextColor(ui::kDim, ui::kBg);
             d.drawString(line.c_str(), 8, y);
             y += 10;
@@ -204,7 +205,7 @@ void drawSignOutScreen(lgfx::LovyanGFX& d) {
     ui::applyFont(d, ui::UiFont::Title);
     d.setTextColor(ui::kBrand, ui::kBg);
     d.drawString("KaniKey", 6, 2);
-    d.setTextFont(1);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kErr, ui::kBg);
     d.drawString("sign out", 7, 22);
     ui::applyFont(d, ui::UiFont::Base);
@@ -212,7 +213,7 @@ void drawSignOutScreen(lgfx::LovyanGFX& d) {
     d.drawString("Token, cache and", 8, 46);
     d.drawString("pending reviews will", 8, 60);
     d.drawString("be removed.", 8, 74);
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kDim, ui::kBg);
     d.drawString("Wi-Fi stays saved.", 8, 92);
     d.setTextColor(ui::kFaint, ui::kBg);

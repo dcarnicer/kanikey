@@ -86,6 +86,7 @@
 #include "wk/WorkloadGuard.h"
 #include "ui/ListView.h"
 #include "ui/Theme.h"
+#include "ui/UiFont.h"
 
 namespace kk::app {
 namespace {
@@ -145,7 +146,7 @@ const kk::Subject* lessonCardSubject() { return currentLessonSubject(); }
 namespace {
 
 std::vector<std::string> wrapLines(lgfx::LovyanGFX& d, const std::string& text, int width) {
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextSize(1);
     std::vector<std::string> lines;
     std::string cur;

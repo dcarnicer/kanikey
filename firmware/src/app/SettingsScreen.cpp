@@ -5,6 +5,7 @@
 #include "app/ButtonHint.h"
 #include "ui/HintBar.h"
 #include "ui/ListView.h"
+#include "ui/UiFont.h"
 
 namespace kk::app {
 namespace {
@@ -14,7 +15,7 @@ void drawSettingsRow(lgfx::LovyanGFX& d, int index, int x, int y, int width,
     (void)width;
     const SettingsView& view = *static_cast<const SettingsView*>(ctx);
     const SettingsRowView& item = view.rows[static_cast<size_t>(index)];
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextSize(1);
     if (item.disabled) {
         // Focusable but inert: keep the bar for the cursor, fade the text.
@@ -43,7 +44,7 @@ void drawSettingsScreen(lgfx::LovyanGFX& d, const SettingsView& view) {
     d.setTextSize(1);
     d.setTextColor(ui::kBrand, ui::kBg);
     d.drawString("KaniKey", 6, 2);
-    d.setTextFont(1);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kDim, ui::kBg);
     d.drawString(view.title.empty() ? "settings" : view.title.c_str(), 7, 22);
     ui::drawHintRight(d, pickHint("Esc: back", "B: back"), ui::kFaint, 232, 5);
@@ -54,7 +55,7 @@ void drawSettingsScreen(lgfx::LovyanGFX& d, const SettingsView& view) {
         ui::listWindow(static_cast<int>(view.rows.size()), view.selectedIndex, kVisibleRows);
     ui::drawList(d, window, drawSettingsRow, &view);
 
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     if (!view.note.empty()) {
         d.setTextColor(view.noteColor, ui::kBg);
         d.drawString(view.note.c_str(), 8, 123);

@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "wk/Latin.h"
 #include "wk/Utf8.h"
 
 namespace kk {
@@ -135,27 +136,52 @@ inline std::string readingStem(std::string_view s) {
     return stripReadingMarks(dot == std::string_view::npos ? s : s.substr(0, dot));
 }
 
+// Answer normalisation: accent-folded, lowercase, hyphens and punctuation
+// dropped, runs of whitespace collapsed to one space. Latin-1 letters fold
+// through latinFoldLower() so "Razón" and "razon" compare equal; every other
+// code point (kana, kanji, ASCII) keeps its old behaviour.
 inline std::string normalizeMeaning(std::string_view s) {
     std::string out;
     out.reserve(s.size());
     bool space = false;
-    for (char c : s) {
+    auto append = [&](char c) {
         c = asciiLower(c);
         if (c == '-') {
             space = true;
-            continue;
+            return;
         }
         if (c == '.' || c == ',' || c == '!' || c == '?' || c == ';' || c == ':' ||
             c == '\'' || c == '"' || c == '/' || c == '(' || c == ')' || c == '[' ||
             c == ']' || c == '{' || c == '}')
-            continue;
+            return;
         if (isSpace(c)) {
             space = true;
-            continue;
+            return;
         }
         if (space && !out.empty()) out.push_back(' ');
         space = false;
         out.push_back(c);
+    };
+    const char* p = s.data();
+    const char* const end = p + s.size();
+    while (p < end) {
+        const char* const start = p;
+        const uint32_t cp = utf8Next(&p);
+        // Spanish and typographic punctuation goes like its ASCII forms: the
+        // keyboard cannot type it, so "¿Por qué?" must match "por que".
+        if (cp == 0x00BF || cp == 0x00A1 || cp == 0x00AB || cp == 0x00BB || cp == 0x2018 ||
+            cp == 0x2019 || cp == 0x201C || cp == 0x201D)
+            continue;
+        char folded[2];
+        const size_t count = latinFoldLower(cp, folded);
+        if (count != 0) {
+            for (size_t i = 0; i < count; ++i) append(folded[i]);
+            continue;
+        }
+        // Not a Latin letter: keep the source bytes so non-Latin text (and a
+        // stray byte) normalises exactly as before.
+        if (p == start) ++p;  // a NUL byte: utf8Next() does not advance
+        for (const char* q = start; q < p; ++q) append(*q);
     }
     return out;
 }

@@ -1831,3 +1831,26 @@ after the first handshake went from 34,804 to 53,236 B. Details in
 "HTTPS for Get decks: embedded root CAs", that this file does not contain. The
 steps are the ones above; the header now points here.
 
+## 2026-11-23 — Latin-1 text: CP437 glyphs on screen, accents ignored in answers
+
+**Decision:** the 6x8 UI font is a subclass of M5GFX's Font0
+(`ui/LatinGlcdFont`). It maps each code point through `wk::glcdGlyphFor()`
+before drawing, so the Latin-1 letters that CP437 has draw with their accents
+(á é í ó ú ñ ü ç ¿ ¡ and others). Accented capitals that CP437 lacks (Á Í Ó Ú)
+draw as the plain letter. `applyFont()` and every former
+`setTextFont(0)`/`setTextFont(1)` use it. `normalizeMeaning()` folds Latin-1
+letters to ASCII (`wk::latinFoldLower`) and drops ¿ ¡ « » and the typographic
+quotes, so `razon` matches a synonym `razón`.
+
+**Why:** the owner keeps Spanish meaning synonyms on WaniKani. LovyanGFX
+decodes UTF-8 and passes the code point straight to the GLCD font as an index
+into its CP437 table, so `ó` (U+00F3) drew the CP437 glyph at 0xF3+1. The
+Cardputer keyboard has no accent keys, so an accented synonym could never be
+typed exactly.
+
+**Rules:** the GLCD base adds 1 to a code from 176 up (the classic Adafruit
+shift, `cp437` off), so the map passes those one lower; the native tests pin
+it. Text is shortened by whole code points (`ui::trimBackToWidth`), never by
+bytes: a cut UTF-8 sequence would carry into the next string through the
+display's decoder. Font2 and Font4 draw only fixed English strings and numbers
+and are unchanged.

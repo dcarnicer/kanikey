@@ -15,7 +15,22 @@ int measureFont0(void* ctx, std::string_view text) {
     return d->textWidth(std::string(text).c_str());
 }
 
+// Index where the last code point of `text` starts (0 when it is empty). A
+// stray continuation byte at the end walks back to the start of its sequence.
+size_t lastCodePointStart(const std::string& text) {
+    size_t i = text.size();
+    if (i == 0) return 0;
+    --i;
+    while (i > 0 && (static_cast<unsigned char>(text[i]) & 0xC0) == 0x80) --i;
+    return i;
+}
+
 }  // namespace
+
+void trimBackToWidth(lgfx::LovyanGFX& d, std::string& text, int maxWidth) {
+    while (text.size() > 1 && d.textWidth(text.c_str()) > maxWidth)
+        text.resize(lastCodePointStart(text));
+}
 
 void drawWrapped(lgfx::LovyanGFX& d, const std::string& text, int x, int y, int w, int maxLines,
                  uint16_t fg, uint16_t bg, bool ellipsis) {

@@ -97,7 +97,11 @@ void drawLessonRow(lgfx::LovyanGFX& d, int index, int x, int y, int width, bool 
     ui::applyFont(d, ui::UiFont::Small);
     d.setTextColor(focus ? ui::kText : ui::kDim, focus ? ui::kSurfaceHi : ui::kBg);
     char* end = label + strlen(label);
-    while (end > label + 1 && d.textWidth(label) > 194) *--end = '\0';
+    while (end > label + 1 && d.textWidth(label) > 194) {
+        --end;
+        while (end > label && (static_cast<unsigned char>(*end) & 0xC0) == 0x80) --end;
+        *end = '\0';
+    }
     d.drawString(label, x + 25, y + 1);
     d.setTextColor(item.selected ? ui::kAccentHi : ui::kFaint,
                    focus ? ui::kSurfaceHi : ui::kBg);
@@ -122,7 +126,7 @@ void drawLessonListScreen(lgfx::LovyanGFX& d, kk::GlyphPack& fontPack,
     char pos[20];
     snprintf(pos, sizeof pos, "%u/%u", static_cast<unsigned>(view.selectedIndex + 1),
              static_cast<unsigned>(total));
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextDatum(lgfx::top_right);
     d.setTextColor(ui::kFaint, ui::kBg);
     d.drawString(pos, 233, 5);
@@ -230,7 +234,7 @@ void drawLessonCardScreen(lgfx::LovyanGFX& d, kk::GlyphPack& fontPack,
     ui::applyFont(d, ui::UiFont::Base);
     d.setTextColor(ui::kText, ui::kBg);
     std::string meaning = view.meaning;
-    while (meaning.size() > 1 && d.textWidth(meaning.c_str()) > 148) meaning.pop_back();
+    ui::trimBackToWidth(d, meaning, 148);
     d.drawString(meaning.c_str(), 86, 38);
 
     if (!view.reading.empty()) {
@@ -297,7 +301,7 @@ void drawLessonQuizScreen(lgfx::LovyanGFX& d, kk::GlyphPack& fontPack,
     d.drawString("LESSON QUIZ", 6, 3);
     char right[24];
     snprintf(right, sizeof right, "%d/%d", view.position, view.total);
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextDatum(lgfx::top_right);
     d.drawString(right, 233, 5);
     d.setTextDatum(lgfx::top_left);

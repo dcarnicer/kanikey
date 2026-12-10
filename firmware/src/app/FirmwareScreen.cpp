@@ -17,10 +17,10 @@ void drawFirmwareScreen(lgfx::LovyanGFX& d, const FirmwareView& view) {
     ui::applyFont(d, ui::UiFont::Title);
     d.setTextColor(ui::kBrand, ui::kBg);
     d.drawString("KaniKey", 6, 2);
-    d.setTextFont(1);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kDim, ui::kBg);
     d.drawString("firmware", 7, 22);
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kFaint, ui::kBg);
     d.setTextDatum(lgfx::top_right);
     d.drawString("Esc: back", 232, 5);
@@ -33,7 +33,7 @@ void drawFirmwareScreen(lgfx::LovyanGFX& d, const FirmwareView& view) {
     if (!view.slot.empty()) version += "  " + view.slot;
     d.drawString(version.c_str(), 7, 41);
     if (!view.env.empty()) {
-        d.setTextFont(0);
+        d.setFont(ui::latinGlcdFont());
         d.setTextColor(ui::kFaint, ui::kBg);
         d.setTextDatum(lgfx::top_right);
         d.drawString(view.env.c_str(), 232, 43);
@@ -49,7 +49,7 @@ void drawFirmwareScreen(lgfx::LovyanGFX& d, const FirmwareView& view) {
         d.fillRect(9, y + 2, 222 * fill / 100, 4, ui::kAccentHi);
         char pct[8];
         snprintf(pct, sizeof pct, "%d%%", fill);
-        d.setTextFont(0);
+        d.setFont(ui::latinGlcdFont());
         d.setTextColor(ui::kDim, ui::kBg);
         d.drawString(pct, 7, y + 12);
     }
@@ -62,7 +62,7 @@ void drawFirmwareScreen(lgfx::LovyanGFX& d, const FirmwareView& view) {
             d.fillRect(4, y - 2, 228, 12, ui::kSurfaceHi);
             d.fillRect(4, y - 2, 2, 12, ui::kAccent);
         }
-        d.setTextFont(0);
+        d.setFont(ui::latinGlcdFont());
         if (view.rows[i].disabled) {
             d.setTextColor(ui::kFaint, focus ? ui::kSurfaceHi : ui::kBg);
             d.drawString(view.rows[i].label.c_str(), 10, y);
@@ -80,7 +80,7 @@ void drawFirmwareScreen(lgfx::LovyanGFX& d, const FirmwareView& view) {
     }
 
     if (view.note.empty()) {
-        d.setTextFont(0);
+        d.setFont(ui::latinGlcdFont());
         d.setTextColor(ui::kFaint, ui::kBg);
         d.drawString("Enter: select  Esc: back", 8, 123);
     } else {

@@ -125,8 +125,7 @@ void drawSummaryMistakeRow(lgfx::LovyanGFX& d, kk::GlyphPack& fontPack,
     ui::applyFont(d, ui::UiFont::Base);
     std::string meaning = s ? subjectPrimaryMeaning(*s) : std::string();
     if (meaning.empty()) meaning = "-";
-    while (meaning.size() > 1 && d.textWidth(meaning.c_str()) > textRight - textX)
-        meaning.pop_back();
+    ui::trimBackToWidth(d, meaning, textRight - textX);
     d.setTextColor(ui::kText, bg);
     d.drawString(meaning.c_str(), textX, y + 2);
 
@@ -164,7 +163,7 @@ void drawSummaryMistakeRow(lgfx::LovyanGFX& d, kk::GlyphPack& fontPack,
             ? "x " + item.wrongMeaning
             : std::string(count);
     const int wrongMax = textRight - textX - 50;  // reserve the stage text
-    while (wrong.size() > 1 && d.textWidth(wrong.c_str()) > wrongMax) wrong.pop_back();
+    ui::trimBackToWidth(d, wrong, wrongMax);
     d.setTextColor(item.incorrectMeaning || item.incorrectReading ? ui::kWarn : ui::kFaint, bg);
     d.drawString(wrong.c_str(), textX, y + 13);
 }
@@ -198,13 +197,13 @@ void drawReviewScreen(lgfx::LovyanGFX& d, kk::GlyphPack& fontPack,
                      static_cast<unsigned>(s->percentageCorrect));
         else
             snprintf(srs, sizeof srs, "SRS %u", static_cast<unsigned>(view.srsStage));
-        d.setTextFont(0);
+        d.setFont(ui::latinGlcdFont());
         d.setTextColor(ui::kFaint, ui::kBg);
         d.drawString(srs, 62, 5);
     }
     char right[24];
     snprintf(right, sizeof right, "%d/%d", view.position, view.total);
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextDatum(lgfx::top_right);
     d.drawString(right, 233, 5);
     d.setTextDatum(lgfx::top_left);
@@ -347,7 +346,7 @@ void drawReviewDetailScreen(lgfx::LovyanGFX& d, kk::GlyphPack& fontPack,
     d.drawString("ITEM DETAIL", 6, 3);
     char right[16];
     snprintf(right, sizeof right, "%d/%d", view.page + 1, view.pages);
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextDatum(lgfx::top_right);
     d.drawString(right, 233, 5);
     d.setTextDatum(lgfx::top_left);
@@ -447,8 +446,7 @@ void drawReviewDetailScreen(lgfx::LovyanGFX& d, kk::GlyphPack& fontPack,
                 ui::applyFont(d, ui::UiFont::Base);
                 d.setTextColor(ui::kDim, ui::kBg);
                 std::string meaning(c.meaning);
-                while (meaning.size() > 1 && d.textWidth(meaning.c_str()) > 116)
-                    meaning.pop_back();
+                ui::trimBackToWidth(d, meaning, 116);
                 d.drawString(meaning.c_str(), 116, y + 3);
                 ++row;
             }

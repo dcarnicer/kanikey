@@ -81,6 +81,7 @@
 #include "wk/Time.h"
 #include "ui/ListView.h"
 #include "ui/Theme.h"
+#include "ui/UiFont.h"
 
 namespace kk::app {
 namespace {
@@ -368,12 +369,12 @@ bool firmwareProgress(size_t done, size_t total, void*) {
     d.setTextFont(2);
     d.setTextColor(ui::kBrand, ui::kBg);
     d.drawString("KaniKey", 6, 2);
-    d.setTextFont(1);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kDim, ui::kBg);
     d.drawString("firmware update", 7, 22);
     char line[64];
     snprintf(line, sizeof line, "%s", state().ota.gFirmwareManifest.version.c_str());
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kText, ui::kBg);
     d.drawString(line, 7, 44);
     d.drawRect(7, 66, 226, 10, ui::kLine);
