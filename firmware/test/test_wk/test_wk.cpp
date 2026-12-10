@@ -4247,6 +4247,7 @@ void run_audioq_tests();
 void run_mem21_tests();
 void run_mem33_tests();
 void run_mem30_tests();
+void run_ca_policy_tests();
 void run_sto_tests();
 void run_sto02_tests();
 void run_sto05_tests();
@@ -4824,6 +4825,7 @@ int main(int, char**) {
     run_mem21_tests();
     run_mem33_tests();
     run_mem30_tests();
+    run_ca_policy_tests();
     run_sto_tests();
     run_sto02_tests();
     run_sto05_tests();

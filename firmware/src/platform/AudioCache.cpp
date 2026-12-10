@@ -11,8 +11,8 @@
 
 #include "Version.h"
 #include "platform/HeapMark.h"
-#include "platform/RootCerts.h"
 #include "platform/StateFs.h"
+#include "platform/TlsCa.h"
 #include "wk/AudioKeepAlive.h"
 #include "wk/Crc32.h"
 
@@ -203,11 +203,10 @@ bool downloadClip(fs::FS& sd, const AudioEntry& entry, const String& url, uint32
             Serial.printf("[audio] tls reuse %u\n", static_cast<unsigned>(gBurst.reuses));
         } else {
             if (keep) dropBurstConnection();
-            client->setCACert(tgc::kRootCaPem);
             client->setHandshakeTimeout(handshakeSec);
             // The only connect of a clip: the handshake is what a burst saves.
             kk::devHeapMark("tls audio");
-            if (!client->connect(host.c_str(), 443)) {
+            if (!tgc::connectTls(*client, host.c_str(), 443)) {
                 if (error) *error = "audio connect";
                 if (keep) dropBurstConnection();
                 return false;
