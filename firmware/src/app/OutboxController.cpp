@@ -13,6 +13,7 @@
 #include "app/AboutScreen.h"
 #include "app/App.h"
 #include "app/AppState.h"
+#include "app/WifiPolicyController.h"
 #include "app/AppUi.h"
 #include "app/BootScreen.h"
 #include "app/CacheController.h"
@@ -538,7 +539,7 @@ bool queueReviewLocal(const kk::SessionItem& item) {
         record.assignmentId = item.assignmentId;
         record.srsBefore = item.srsStage;
         record.wrongAnswerOverride = item.wrongAnswerOverride;
-        record.offline = !kk::DevWifi::connected();
+        record.offline = !wifiReachable();
         record.incorrectMeaning =
             static_cast<uint8_t>(std::min<uint16_t>(item.incorrectMeaning, 255));
         record.incorrectReading =
@@ -699,7 +700,7 @@ void journalPractice(const kk::SessionItem& item) {
     record.srsBefore = item.srsStage;
     record.wrongAnswerOverride = item.wrongAnswerOverride;
     record.practice = true;
-    record.offline = !kk::DevWifi::connected();
+    record.offline = !wifiReachable();
     record.incorrectMeaning =
         static_cast<uint8_t>(std::min<uint16_t>(item.incorrectMeaning, 255));
     record.incorrectReading =

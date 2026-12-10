@@ -15,6 +15,7 @@
 #include "app/AboutScreen.h"
 #include "app/App.h"
 #include "app/AppState.h"
+#include "app/WifiPolicyController.h"
 #include "app/AppUi.h"
 #include "app/BootScreen.h"
 #include "app/CacheController.h"
@@ -274,7 +275,7 @@ void startPractice(int mode) {
                                               effectiveNow(), limit);
         else
             fetched = kk::selectCurrentLevel(state().study.gPracticePool, state().session.gHaveUser ? state().session.gUser.level : 0, limit);
-        if (fetched.empty() && kk::DevToken::has() && kk::DevWifi::connected()) {
+        if (fetched.empty() && kk::DevToken::has() && wifiEnsure()) {
             drawLoading("Preparing practice...", kLoading[mode]);
             state().ui.gFreeCanvasForRequest = true;
             kk::AssignmentBatch batch = kk::fetchPracticeAssignments(
@@ -394,7 +395,7 @@ void loadCritical() {
 }
 
 bool refreshPracticePool() {
-    if (!kk::DevToken::has() || !kk::DevWifi::connected()) return false;
+    if (!kk::DevToken::has() || !wifiEnsure()) return false;
     loadPracticePool();
     bool any = false;
     // Current-level entries first so a full 256-entry pool never drops them.

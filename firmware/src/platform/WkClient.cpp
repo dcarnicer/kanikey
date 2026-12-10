@@ -1,4 +1,5 @@
 #include "platform/WkClient.h"
+#include "platform/DevWifi.h"
 
 #include <WiFiClientSecure.h>
 
@@ -20,6 +21,7 @@ namespace kk {
 namespace {
 WkMemHook gBeforeRequest = nullptr;
 WkMemHook gAfterRequest = nullptr;
+WkLinkHook gLinkHook = nullptr;
 
 // Shared response buffer: keeping bodies out of the heap leaves the UI's frame
 // buffer block contiguous across the request that frees and restores it.
@@ -462,6 +464,8 @@ void wkSetRequestHooks(WkMemHook before, WkMemHook after) {
     gAfterRequest = after;
 }
 
+void wkSetLinkHook(WkLinkHook hook) { gLinkHook = hook; }
+
 bool wkSessionBegin() {
     if (gSessionDepth == 0) {
         gSessionRequests = 0;
@@ -485,6 +489,14 @@ void wkSessionEnd() {
 }
 
 bool wkSessionActive() { return gSessionDepth > 0; }
+
+bool wkResetClients() {
+    if (gSessionDepth > 0) return false;
+    closeClient(gSessionClient);
+    closeClient(gLocalClient);
+    gSessionRequests = 0;
+    return true;
+}
 
 uint32_t wkRateLimitWaitSeconds() {
     if (!gRateLimitGateActive) return 0;
@@ -579,6 +591,11 @@ WkResponse request(const String& method, const String& path, const String& token
         gRateLimitGateActive = false;
     }
 
+    // MEM-32: the idle policy may have turned the link off; join again (fast
+    // rejoin) before the first byte. A failed join falls through to the normal
+    // connect error below.
+    if (gLinkHook && !DevWifi::connected()) gLinkHook();
+
     const bool session = gSessionDepth > 0;
     RequestHooks hooks(!session);
     if (session) {
@@ -609,6 +626,7 @@ WkResponse request(const String& method, const String& path, const String& token
     }
 
     r.ms = millis() - startMs;
+    DevWifi::noteUse();  // MEM-32: a request keeps the idle-off timer from firing
     if (r.httpCode == 401) {
         gAuthBlocked = true;
         gAuthHttpCode = r.httpCode;

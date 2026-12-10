@@ -15,6 +15,7 @@
 #include "app/AboutScreen.h"
 #include "app/App.h"
 #include "app/AppState.h"
+#include "app/WifiPolicyController.h"
 #include "app/AppUi.h"
 #include "app/AudioController.h"
 #include "app/BootScreen.h"
@@ -351,7 +352,7 @@ void runLessonStart() {
     LessonState& l = state().lesson;
     if (l.gLessonStartPlan.empty()) return;
 
-    bool canStart = kk::DevWifi::connected();
+    bool canStart = wifiEnsure();
 #ifdef KANIKEY_DEV
     if (l.gDevLessonStartCode >= 0) canStart = true;
 #endif

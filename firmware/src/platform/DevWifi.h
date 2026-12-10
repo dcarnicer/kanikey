@@ -30,6 +30,10 @@ public:
     // and signal sort. Returns how many entries were written.
     static size_t scan(kk::WifiNetwork* out, size_t max);
     static void disconnect();
+    // MEM-32: stamps "the link was just used" for the idle-off policy
+    // (app/WifiPolicyController). A join stamps it too.
+    static void noteUse();
+    static uint32_t lastUseMs();
     static String ip();
     static int rssi();
     static bool connected();
