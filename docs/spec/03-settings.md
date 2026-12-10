@@ -5,7 +5,7 @@ Decision D3 turns Settings into a sectioned menu backed by the ARCH-02 registry,
 | ID | Title | Priority | Size | Depends on | Wave | Status |
 |---|---|---|---|---|---|---|
 | CFG-01 | Sectioned settings menu | P1 | M | ARCH-01, ARCH-02 | 2 | review (2026-11-19: merged; hardware smoke partial) |
-| CFG-02 | Settings registry of record | P1 | M | ARCH-02 | 2 | review (2026-11-19: 48 rows; hardware smoke partial) |
+| CFG-02 | Settings registry of record | P1 | M | ARCH-02 | 2 | review (2026-11-19: 48 rows; 50 since R13/R14 on 2026-12-10; hardware smoke partial) |
 | CFG-03 | Reset settings to defaults | P2 | S | CFG-02 | 2 | review (2026-11-19: reset implemented; hardware pending) |
 | CFG-04 | Key help overlay | P2 | S | CFG-01 | 2 | review (2026-11-19: merged; hardware partial) |
 

@@ -1109,9 +1109,9 @@ radical/vocabulary page set (see [`docs/hardware.md`](hardware.md), 2026-11-19).
 - `↑↓` moves, `Enter`/`Right` selects the next value, `Left` the previous, both
   wrapping; `Esc` pops one level (section → top → origin, Home or Pause). The
   bottom line shows the focused row's registry help; a transient note replaces
-  it until the selection moves. A change writes NVS once and applies without a
+  it until the selection moves. A change writes `/kanikey/settings.json` once and applies without a
   reboot; nothing here calls WaniKani.
-- The registry holds 49 rows (40 keyed settings and 9 actions): Account has
+- The registry holds 50 rows (41 keyed settings and 9 actions): Account has
   `Wi-Fi`, `Setup portal` and `Sign out`, and System has three actions. R5
   `Back-to-back` (Off), R8 `Auto-advance on correct` (Off) and R10 `Header info`
   (SRS+accuracy) are live and hardware pending; R6 `Typos` now selects
@@ -1188,7 +1188,7 @@ radical/vocabulary page set (see [`docs/hardware.md`](hardware.md), 2026-11-19).
   restart and the menu reports `Could not save the setting`. A malformed file is
   kept as `settings.bad` and the defaults are used.
 - **Implementation (2026-11-19, CFG-01/02/03).** The sectioned menu above is
-  live, backed by the 49-row registry. The disruptive rows (`Wi-Fi`,
+  live, backed by the 50-row registry. The disruptive rows (`Wi-Fi`,
   `Setup portal`, `Firmware › Install update`, `Sign out`, `Clear cache`,
   `Reset settings`) are faint and inert during a review. **Hardware pending:**
   the review lock,
