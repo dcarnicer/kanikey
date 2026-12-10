@@ -1,5 +1,7 @@
 #include <unity.h>
 
+#include "test_detail.h"
+
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -1791,17 +1793,17 @@ static void test_audio_pick_download_primary_reading() {
 static Subject catalogSubject() {
     Subject s = kanji();
     s.lessonPosition = 12;
-    s.meaningMnemonic = "A person eats.";
-    s.readingMnemonic = "shoku";
+    dtl(s).meaningMnemonic = "A person eats.";
+    dtl(s).readingMnemonic = "shoku";
     s.meaningHint = "food";
     s.readingHint = "long o";
     s.meaningNote = "note";
     s.readingNote = "reading note";
     s.componentSubjectIds = {1, 2, 3};
-    s.visuallySimilarSubjectIds = {7, 8};
-    s.amalgamationSubjectIds = {9, 10};
-    s.partsOfSpeech = {"noun", "proper noun"};
-    s.contextSentences = {{"これは日本です。", "This is Japan."}};
+    dtl(s).visuallySimilarSubjectIds = {7, 8};
+    dtl(s).amalgamationSubjectIds = {9, 10};
+    dtl(s).partsOfSpeech = {"noun", "proper noun"};
+    dtl(s).contextSentences = {{"これは日本です。", "This is Japan."}};
     s.meaningCorrect = 8;
     s.meaningIncorrect = 2;
     s.readingCorrect = 7;
@@ -1827,16 +1829,16 @@ static void test_subject_codec_roundtrip() {
     // KKCS and the catalog payload do not persist lesson_position; it stays a
     // parse-time field used by the lesson ordering.
     TEST_ASSERT_EQUAL_STRING(in.characters.c_str(), out.characters.c_str());
-    TEST_ASSERT_EQUAL_STRING(in.meaningMnemonic.c_str(), out.meaningMnemonic.c_str());
-    TEST_ASSERT_EQUAL_STRING(in.readingMnemonic.c_str(), out.readingMnemonic.c_str());
+    TEST_ASSERT_EQUAL_STRING(in.detailOrEmpty().meaningMnemonic.c_str(), out.detailOrEmpty().meaningMnemonic.c_str());
+    TEST_ASSERT_EQUAL_STRING(in.detailOrEmpty().readingMnemonic.c_str(), out.detailOrEmpty().readingMnemonic.c_str());
     TEST_ASSERT_EQUAL_STRING(in.meaningNote.c_str(), out.meaningNote.c_str());
     TEST_ASSERT_EQUAL_STRING(in.readingNote.c_str(), out.readingNote.c_str());
     TEST_ASSERT_EQUAL(static_cast<int>(in.componentSubjectIds.size()),
                       static_cast<int>(out.componentSubjectIds.size()));
-    TEST_ASSERT_EQUAL(static_cast<int>(in.partsOfSpeech.size()),
-                      static_cast<int>(out.partsOfSpeech.size()));
-    TEST_ASSERT_EQUAL(static_cast<int>(in.contextSentences.size()),
-                      static_cast<int>(out.contextSentences.size()));
+    TEST_ASSERT_EQUAL(static_cast<int>(in.detailOrEmpty().partsOfSpeech.size()),
+                      static_cast<int>(out.detailOrEmpty().partsOfSpeech.size()));
+    TEST_ASSERT_EQUAL(static_cast<int>(in.detailOrEmpty().contextSentences.size()),
+                      static_cast<int>(out.detailOrEmpty().contextSentences.size()));
     TEST_ASSERT_EQUAL_UINT32(in.meaningCorrect, out.meaningCorrect);
     TEST_ASSERT_EQUAL(in.percentageCorrect, out.percentageCorrect);
     TEST_ASSERT_TRUE(out.hasReviewStats);
@@ -1850,11 +1852,20 @@ static void test_subject_codec_matches_cache_subject() {
     TEST_ASSERT_TRUE(encodeSubjectCache(cache, &cacheBytes));
     std::vector<uint8_t> payload;
     TEST_ASSERT_TRUE(subjectEncodePayload(cache.subjects[0], &payload));
-    // KKCS v14: header, u16 subject count, the subject, then u16 component count
-    // (no component records here).
-    TEST_ASSERT_TRUE(cacheBytes.size() == kCacheHeaderBytes + 2 + payload.size() + 2);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(payload.data(), cacheBytes.data() + kCacheHeaderBytes + 2,
-                                 payload.size());
+    // KKCS v15 (MEM-22) keeps the detail-only fields out of the subject record,
+    // so the catalog payload is no longer a slice of the file. The two formats
+    // still describe the same subject: the cache's resident record plus the
+    // detail record read back through the offset table encode to the catalog
+    // payload byte for byte.
+    SubjectCache decoded;
+    TEST_ASSERT_TRUE(decodeSubjectCache(cacheBytes.data(), cacheBytes.size(), &decoded));
+    TEST_ASSERT_EQUAL(1, decoded.subjects.size());
+    TEST_ASSERT_TRUE(!decoded.subjects[0].detail);
+    TEST_ASSERT_TRUE(attachDetails(cacheBytes, &decoded.subjects));
+    std::vector<uint8_t> again;
+    TEST_ASSERT_TRUE(subjectEncodePayload(decoded.subjects[0], &again));
+    TEST_ASSERT_EQUAL(static_cast<int>(payload.size()), static_cast<int>(again.size()));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(payload.data(), again.data(), payload.size());
 }
 
 static void test_catalog_meta_account_mismatch() {
@@ -2224,26 +2235,26 @@ static void assertSubjectFieldsEqual(const Subject& want, const Subject& got) {
     }
 
     assertIdsEqual(want.componentSubjectIds, got.componentSubjectIds);
-    assertIdsEqual(want.visuallySimilarSubjectIds, got.visuallySimilarSubjectIds);
-    assertIdsEqual(want.amalgamationSubjectIds, got.amalgamationSubjectIds);
-    TEST_ASSERT_EQUAL_STRING(want.meaningMnemonic.c_str(), got.meaningMnemonic.c_str());
-    TEST_ASSERT_EQUAL_STRING(want.readingMnemonic.c_str(), got.readingMnemonic.c_str());
+    assertIdsEqual(want.detailOrEmpty().visuallySimilarSubjectIds, got.detailOrEmpty().visuallySimilarSubjectIds);
+    assertIdsEqual(want.detailOrEmpty().amalgamationSubjectIds, got.detailOrEmpty().amalgamationSubjectIds);
+    TEST_ASSERT_EQUAL_STRING(want.detailOrEmpty().meaningMnemonic.c_str(), got.detailOrEmpty().meaningMnemonic.c_str());
+    TEST_ASSERT_EQUAL_STRING(want.detailOrEmpty().readingMnemonic.c_str(), got.detailOrEmpty().readingMnemonic.c_str());
     TEST_ASSERT_EQUAL_STRING(want.meaningHint.c_str(), got.meaningHint.c_str());
     TEST_ASSERT_EQUAL_STRING(want.readingHint.c_str(), got.readingHint.c_str());
     TEST_ASSERT_EQUAL_STRING(want.meaningNote.c_str(), got.meaningNote.c_str());
     TEST_ASSERT_EQUAL_STRING(want.readingNote.c_str(), got.readingNote.c_str());
 
-    TEST_ASSERT_EQUAL(static_cast<int>(want.partsOfSpeech.size()),
-                      static_cast<int>(got.partsOfSpeech.size()));
-    for (size_t i = 0; i < want.partsOfSpeech.size(); ++i)
-        TEST_ASSERT_EQUAL_STRING(want.partsOfSpeech[i].c_str(), got.partsOfSpeech[i].c_str());
-    TEST_ASSERT_EQUAL(static_cast<int>(want.contextSentences.size()),
-                      static_cast<int>(got.contextSentences.size()));
-    for (size_t i = 0; i < want.contextSentences.size(); ++i) {
-        TEST_ASSERT_EQUAL_STRING(want.contextSentences[i].en.c_str(),
-                                 got.contextSentences[i].en.c_str());
-        TEST_ASSERT_EQUAL_STRING(want.contextSentences[i].ja.c_str(),
-                                 got.contextSentences[i].ja.c_str());
+    TEST_ASSERT_EQUAL(static_cast<int>(want.detailOrEmpty().partsOfSpeech.size()),
+                      static_cast<int>(got.detailOrEmpty().partsOfSpeech.size()));
+    for (size_t i = 0; i < want.detailOrEmpty().partsOfSpeech.size(); ++i)
+        TEST_ASSERT_EQUAL_STRING(want.detailOrEmpty().partsOfSpeech[i].c_str(), got.detailOrEmpty().partsOfSpeech[i].c_str());
+    TEST_ASSERT_EQUAL(static_cast<int>(want.detailOrEmpty().contextSentences.size()),
+                      static_cast<int>(got.detailOrEmpty().contextSentences.size()));
+    for (size_t i = 0; i < want.detailOrEmpty().contextSentences.size(); ++i) {
+        TEST_ASSERT_EQUAL_STRING(want.detailOrEmpty().contextSentences[i].en.c_str(),
+                                 got.detailOrEmpty().contextSentences[i].en.c_str());
+        TEST_ASSERT_EQUAL_STRING(want.detailOrEmpty().contextSentences[i].ja.c_str(),
+                                 got.detailOrEmpty().contextSentences[i].ja.c_str());
     }
     TEST_ASSERT_EQUAL(static_cast<int>(want.whitelist.size()),
                       static_cast<int>(got.whitelist.size()));
@@ -2425,15 +2436,15 @@ static void test_subject_stream_matches_dom() {
     TEST_ASSERT_EQUAL(12, streamDetails[0].lessonPosition);
     TEST_ASSERT_EQUAL(3, streamDetails[1].lessonPosition);
     TEST_ASSERT_EQUAL(44, streamDetails[2].lessonPosition);
-    TEST_ASSERT_EQUAL_STRING("A person eats.", streamDetails[0].meaningMnemonic.c_str());
+    TEST_ASSERT_EQUAL_STRING("A person eats.", streamDetails[0].detailOrEmpty().meaningMnemonic.c_str());
     TEST_ASSERT_EQUAL_STRING("keep this", streamDetails[0].meaningNote.c_str());
     TEST_ASSERT_EQUAL_STRING("read me", streamDetails[0].readingNote.c_str());
     TEST_ASSERT_EQUAL(100, streamDetails[0].percentageCorrect);
     TEST_ASSERT_TRUE(streamDetails[0].hasReviewStats);
     TEST_ASSERT_TRUE(streamDetails[1].characters.empty());
-    TEST_ASSERT_EQUAL(8, streamDetails[2].partsOfSpeech.size());
-    TEST_ASSERT_EQUAL(4, streamDetails[2].contextSentences.size());
-    TEST_ASSERT_EQUAL_STRING("No room", streamDetails[2].contextSentences[3].en.c_str());
+    TEST_ASSERT_EQUAL(8, streamDetails[2].detailOrEmpty().partsOfSpeech.size());
+    TEST_ASSERT_EQUAL(4, streamDetails[2].detailOrEmpty().contextSentences.size());
+    TEST_ASSERT_EQUAL_STRING("No room", streamDetails[2].detailOrEmpty().contextSentences[3].en.c_str());
 
     const std::vector<Subject> domPlain = parseSubjects(v, false);
     std::vector<Subject> streamPlain;
@@ -2442,11 +2453,58 @@ static void test_subject_stream_matches_dom() {
                       static_cast<int>(streamPlain.size()));
     for (size_t i = 0; i < domPlain.size(); ++i)
         assertSubjectFieldsEqual(domPlain[i], streamPlain[i]);
-    TEST_ASSERT_TRUE(streamPlain[0].meaningMnemonic.empty());
+    TEST_ASSERT_TRUE(streamPlain[0].detailOrEmpty().meaningMnemonic.empty());
     TEST_ASSERT_TRUE(streamPlain[0].meaningNote.empty());
-    TEST_ASSERT_TRUE(streamPlain[2].partsOfSpeech.empty());
-    TEST_ASSERT_TRUE(streamPlain[2].contextSentences.empty());
+    TEST_ASSERT_TRUE(streamPlain[2].detailOrEmpty().partsOfSpeech.empty());
+    TEST_ASSERT_TRUE(streamPlain[2].detailOrEmpty().contextSentences.empty());
     TEST_ASSERT_TRUE(streamPlain[0].hasReviewStats);
+}
+
+// MEM-22: a subject parsed from JSON, saved in a KKCS v15 file and read back
+// on demand has the same detail fields as the parse, and the resident record
+// keeps everything else. The fixture is the one the stream/DOM test uses.
+static void test_mem22_on_demand_detail_equals_full_parse() {
+    std::vector<Subject> parsed;
+    TEST_ASSERT_TRUE(parseSubjectsStream(kSubjectStreamFixture, &parsed, true));
+    TEST_ASSERT_EQUAL(3, parsed.size());
+    for (const Subject& s : parsed) TEST_ASSERT_TRUE(static_cast<bool>(s.detail));
+
+    CacheMeta meta;
+    meta.savedAt = 1760000000u;
+    meta.accountKey = 77;
+    std::vector<uint8_t> bytes;
+    TEST_ASSERT_TRUE(encodeSubjectCache(meta, parsed, &bytes));
+
+    SubjectCache loaded;
+    TEST_ASSERT_TRUE(decodeSubjectCache(bytes.data(), bytes.size(), &loaded));
+    TEST_ASSERT_EQUAL(3, loaded.subjects.size());
+    MemoryRandomSource source(bytes);
+    for (size_t i = 0; i < parsed.size(); ++i) {
+        const Subject& want = parsed[i];
+        Subject& got = loaded.subjects[i];
+        TEST_ASSERT_TRUE(!got.detail);
+        SubjectDetail detail;
+        TEST_ASSERT_TRUE(readSubjectDetail(&source, 77, want.id, &detail));
+        got.detail = std::make_shared<const SubjectDetail>(std::move(detail));
+        got.lessonPosition = want.lessonPosition;  // not part of the cache format
+        assertSubjectFieldsEqual(want, got);
+    }
+    // The 8 parts of speech and 4 context sentences of the third subject
+    // survive the round trip.
+    TEST_ASSERT_EQUAL(8, loaded.subjects[2].detailOrEmpty().partsOfSpeech.size());
+    TEST_ASSERT_EQUAL(4, loaded.subjects[2].detailOrEmpty().contextSentences.size());
+
+    // A parse without details still yields an empty detail record, so the
+    // subject can be saved.
+    std::vector<Subject> plain;
+    TEST_ASSERT_TRUE(parseSubjectsStream(kSubjectStreamFixture, &plain, false));
+    for (const Subject& s : plain) {
+        TEST_ASSERT_TRUE(static_cast<bool>(s.detail));
+        TEST_ASSERT_TRUE(s.detail->meaningMnemonic.empty());
+        TEST_ASSERT_TRUE(s.detail->partsOfSpeech.empty());
+    }
+    std::vector<uint8_t> plainBytes;
+    TEST_ASSERT_TRUE(encodeSubjectCache(meta, plain, &plainBytes));
 }
 
 static void test_subject_stream_edges_and_caps() {
@@ -2466,7 +2524,7 @@ static void test_subject_stream_edges_and_caps() {
     TEST_ASSERT_EQUAL(1, out.size());
     TEST_ASSERT_EQUAL_UINT32(5, out[0].id);
     TEST_ASSERT_TRUE(out[0].characters.empty());
-    TEST_ASSERT_TRUE(out[0].meaningMnemonic.empty());
+    TEST_ASSERT_TRUE(out[0].detailOrEmpty().meaningMnemonic.empty());
     TEST_ASSERT_TRUE(out[0].meanings.empty());
 
     std::string similar;
@@ -2491,10 +2549,10 @@ static void test_subject_stream_edges_and_caps() {
     TEST_ASSERT_TRUE(parseSubjectsStream(capped, &stream, true));
     TEST_ASSERT_EQUAL(static_cast<int>(dom.size()), static_cast<int>(stream.size()));
     assertSubjectFieldsEqual(dom[0], stream[0]);
-    TEST_ASSERT_EQUAL(32, stream[0].visuallySimilarSubjectIds.size());
-    TEST_ASSERT_EQUAL_UINT32(1031, stream[0].visuallySimilarSubjectIds[31]);
-    TEST_ASSERT_EQUAL(32, stream[0].amalgamationSubjectIds.size());
-    TEST_ASSERT_EQUAL_UINT32(2031, stream[0].amalgamationSubjectIds[31]);
+    TEST_ASSERT_EQUAL(32, stream[0].detailOrEmpty().visuallySimilarSubjectIds.size());
+    TEST_ASSERT_EQUAL_UINT32(1031, stream[0].detailOrEmpty().visuallySimilarSubjectIds[31]);
+    TEST_ASSERT_EQUAL(32, stream[0].detailOrEmpty().amalgamationSubjectIds.size());
+    TEST_ASSERT_EQUAL_UINT32(2031, stream[0].detailOrEmpty().amalgamationSubjectIds[31]);
 
     TEST_ASSERT_FALSE(parseSubjectsStream(R"json({"data":[{"id":1)json", &out, true));
     TEST_ASSERT_TRUE(out.empty());
@@ -2775,12 +2833,12 @@ static void test_markup_and_subject_details() {
     const std::vector<Subject> ss = parseSubjects(v, true);
     TEST_ASSERT_EQUAL(1, ss.size());
     TEST_ASSERT_EQUAL(2, ss[0].componentSubjectIds.size());
-    TEST_ASSERT_EQUAL(2, ss[0].visuallySimilarSubjectIds.size());
-    TEST_ASSERT_EQUAL_UINT32(7, ss[0].visuallySimilarSubjectIds[0]);
-    TEST_ASSERT_EQUAL(1, ss[0].amalgamationSubjectIds.size());
-    TEST_ASSERT_EQUAL_UINT32(9, ss[0].amalgamationSubjectIds[0]);
-    TEST_ASSERT_EQUAL_STRING("A person by a tree.", ss[0].meaningMnemonic.c_str());
-    TEST_ASSERT_EQUAL_STRING("kyuu.", ss[0].readingMnemonic.c_str());
+    TEST_ASSERT_EQUAL(2, ss[0].detailOrEmpty().visuallySimilarSubjectIds.size());
+    TEST_ASSERT_EQUAL_UINT32(7, ss[0].detailOrEmpty().visuallySimilarSubjectIds[0]);
+    TEST_ASSERT_EQUAL(1, ss[0].detailOrEmpty().amalgamationSubjectIds.size());
+    TEST_ASSERT_EQUAL_UINT32(9, ss[0].detailOrEmpty().amalgamationSubjectIds[0]);
+    TEST_ASSERT_EQUAL_STRING("A person by a tree.", ss[0].detailOrEmpty().meaningMnemonic.c_str());
+    TEST_ASSERT_EQUAL_STRING("kyuu.", ss[0].detailOrEmpty().readingMnemonic.c_str());
     TEST_ASSERT_EQUAL_STRING("A hint.", ss[0].meaningHint.c_str());
     TEST_ASSERT_EQUAL_STRING("Read it.", ss[0].readingHint.c_str());
 }
@@ -2874,15 +2932,15 @@ static void test_vocabulary_detail_fields() {
     TEST_ASSERT_TRUE(p.parse(text, &v));
     const std::vector<Subject> subjects = parseSubjects(v, true);
     TEST_ASSERT_EQUAL(1, subjects.size());
-    TEST_ASSERT_EQUAL(2, subjects[0].partsOfSpeech.size());
-    TEST_ASSERT_EQUAL_STRING("noun", subjects[0].partsOfSpeech[0].c_str());
-    TEST_ASSERT_EQUAL(2, subjects[0].contextSentences.size());
-    TEST_ASSERT_EQUAL_STRING("This is Japan.", subjects[0].contextSentences[0].en.c_str());
-    TEST_ASSERT_EQUAL_STRING("これは日本です。", subjects[0].contextSentences[0].ja.c_str());
+    TEST_ASSERT_EQUAL(2, subjects[0].detailOrEmpty().partsOfSpeech.size());
+    TEST_ASSERT_EQUAL_STRING("noun", subjects[0].detailOrEmpty().partsOfSpeech[0].c_str());
+    TEST_ASSERT_EQUAL(2, subjects[0].detailOrEmpty().contextSentences.size());
+    TEST_ASSERT_EQUAL_STRING("This is Japan.", subjects[0].detailOrEmpty().contextSentences[0].en.c_str());
+    TEST_ASSERT_EQUAL_STRING("これは日本です。", subjects[0].detailOrEmpty().contextSentences[0].ja.c_str());
 
     const std::vector<Subject> plain = parseSubjects(v, false);
-    TEST_ASSERT_EQUAL(0, plain[0].partsOfSpeech.size());
-    TEST_ASSERT_EQUAL(0, plain[0].contextSentences.size());
+    TEST_ASSERT_EQUAL(0, plain[0].detailOrEmpty().partsOfSpeech.size());
+    TEST_ASSERT_EQUAL(0, plain[0].detailOrEmpty().contextSentences.size());
 }
 
 static void test_study_materials_parse_and_merge() {
@@ -3009,16 +3067,16 @@ static Subject cacheSubject() {
     s.whitelist = {"adults"};
     s.blacklist = {"child"};
     s.componentSubjectIds = {1, 2, 3};
-    s.visuallySimilarSubjectIds = {4, 5};
-    s.amalgamationSubjectIds = {6};
-    s.meaningMnemonic = "An adult is a big person.";
-    s.readingMnemonic = "Oh, ton of adults.";
+    dtl(s).visuallySimilarSubjectIds = {4, 5};
+    dtl(s).amalgamationSubjectIds = {6};
+    dtl(s).meaningMnemonic = "An adult is a big person.";
+    dtl(s).readingMnemonic = "Oh, ton of adults.";
     s.meaningHint = "Not a child.";
     s.readingHint = "Long o.";
     s.meaningNote = "Use this when talking about people.";
     s.readingNote = "The second o is long.";
-    s.partsOfSpeech = {"noun"};
-    s.contextSentences = {{"大人です。", "It is an adult."}};
+    dtl(s).partsOfSpeech = {"noun"};
+    dtl(s).contextSentences = {{"大人です。", "It is an adult."}};
     s.meaningCorrect = 10;
     s.meaningIncorrect = 2;
     s.readingCorrect = 8;
@@ -3345,6 +3403,7 @@ static void test_cache_subjects_round_trip() {
     radical.type = SubjectType::Radical;
     radical.level = 1;
     radical.meanings = {{"ground", true, true}};
+    dtl(radical);
     in.subjects.push_back(radical);
 
     std::vector<uint8_t> bytes;
@@ -3353,6 +3412,8 @@ static void test_cache_subjects_round_trip() {
     SubjectCache out;
     TEST_ASSERT_TRUE(decodeSubjectCache(bytes.data(), bytes.size(), &out));
     TEST_ASSERT_EQUAL(2, out.subjects.size());
+    // MEM-22: the detail fields are read through the offset table.
+    TEST_ASSERT_TRUE(attachDetails(bytes, &out.subjects));
     const Subject& s = out.subjects[0];
     TEST_ASSERT_EQUAL_UINT32(42, s.id);
     TEST_ASSERT_EQUAL(SubjectType::Vocabulary, s.type);
@@ -3364,17 +3425,17 @@ static void test_cache_subjects_round_trip() {
     TEST_ASSERT_EQUAL(ReadingType::Kunyomi, s.readings[0].type);
     TEST_ASSERT_EQUAL_STRING("grown up", s.meaningSynonyms[0].c_str());
     TEST_ASSERT_EQUAL(3, s.componentSubjectIds.size());
-    TEST_ASSERT_EQUAL(2, s.visuallySimilarSubjectIds.size());
-    TEST_ASSERT_EQUAL(1, s.amalgamationSubjectIds.size());
-    TEST_ASSERT_EQUAL_STRING("An adult is a big person.", s.meaningMnemonic.c_str());
+    TEST_ASSERT_EQUAL(2, s.detailOrEmpty().visuallySimilarSubjectIds.size());
+    TEST_ASSERT_EQUAL(1, s.detailOrEmpty().amalgamationSubjectIds.size());
+    TEST_ASSERT_EQUAL_STRING("An adult is a big person.", s.detailOrEmpty().meaningMnemonic.c_str());
     TEST_ASSERT_EQUAL_STRING("Long o.", s.readingHint.c_str());
     TEST_ASSERT_EQUAL_STRING("Use this when talking about people.", s.meaningNote.c_str());
     TEST_ASSERT_EQUAL_STRING("The second o is long.", s.readingNote.c_str());
-    TEST_ASSERT_EQUAL(1, s.partsOfSpeech.size());
-    TEST_ASSERT_EQUAL_STRING("noun", s.partsOfSpeech[0].c_str());
-    TEST_ASSERT_EQUAL(1, s.contextSentences.size());
-    TEST_ASSERT_EQUAL_STRING("大人です。", s.contextSentences[0].ja.c_str());
-    TEST_ASSERT_EQUAL_STRING("It is an adult.", s.contextSentences[0].en.c_str());
+    TEST_ASSERT_EQUAL(1, s.detailOrEmpty().partsOfSpeech.size());
+    TEST_ASSERT_EQUAL_STRING("noun", s.detailOrEmpty().partsOfSpeech[0].c_str());
+    TEST_ASSERT_EQUAL(1, s.detailOrEmpty().contextSentences.size());
+    TEST_ASSERT_EQUAL_STRING("大人です。", s.detailOrEmpty().contextSentences[0].ja.c_str());
+    TEST_ASSERT_EQUAL_STRING("It is an adult.", s.detailOrEmpty().contextSentences[0].en.c_str());
     TEST_ASSERT_EQUAL_UINT32(10, s.meaningCorrect);
     TEST_ASSERT_EQUAL_UINT32(2, s.meaningIncorrect);
     TEST_ASSERT_EQUAL_UINT32(8, s.readingCorrect);
@@ -4753,6 +4814,7 @@ int main(int, char**) {
     RUN_TEST(test_assignment_stream_matches_dom);
     RUN_TEST(test_assignment_stream_edges);
     RUN_TEST(test_subject_stream_matches_dom);
+    RUN_TEST(test_mem22_on_demand_detail_equals_full_parse);
     RUN_TEST(test_subject_stream_edges_and_caps);
     RUN_TEST(test_summary_subject_ids);
     RUN_TEST(test_markup_and_subject_details);

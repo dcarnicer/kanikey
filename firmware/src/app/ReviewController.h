@@ -1,6 +1,7 @@
 #pragma once
 // The review session: queue, answer feedback, detail card and summary.
 #include <cstdint>
+#include <memory>
 
 #include "app/AppState.h"
 #include "wk/ReviewQueue.h"
@@ -16,6 +17,14 @@ bool reviewTypeOrderEnabled();
 uint8_t currentReviewLevel();
 
 const kk::Subject* subjectById(uint32_t id);
+// MEM-22: the detail-only fields of `s` (mnemonics, parts of speech, context
+// sentences, related ids). Resident ones are returned as they are; a review
+// batch loaded from the card has none, so they are read from the batch file's
+// offset table, then the subject catalog, then fetched when Wi-Fi is up. The last
+// loaded detail is kept for the open card; releaseSubjectDetail() frees it.
+// Never null: an unavailable detail is the empty one.
+std::shared_ptr<const kk::SubjectDetail> subjectDetailFor(const kk::Subject& s);
+void releaseSubjectDetail();
 int detailPageCount(const kk::Subject& s);
 void showReview();
 void showReviewDetail();

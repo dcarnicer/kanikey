@@ -766,7 +766,7 @@ confirmation.
 **Implementation (2026-10-29; version 12 2026-11-19).** The Home/user/batch
 snapshot is `/kanikey/state/cache.bin` (`KKCA`, version 12; moved from LittleFS
 by STO-01); the batch subjects are
-`/kanikey/cache/subjects.bin` (`KKCS`, version 14) on SD. Version 3 added the
+`/kanikey/cache/subjects.bin` (`KKCS`, version 15) on SD. Version 3 added the
 study-material notes to each cached subject, version 4 added the review
 presentation order, version 5 added the vacation timestamp, version 6 added the
 per-subject review statistics, version 7 added the level progression, version 8
@@ -792,6 +792,34 @@ record per component: `u32` id, `u8` type, the characters and the meaning, each
 a `u16`-length string. The batch keeps the records (`SubjectRef`, 48 B in RAM),
 not full `Subject`s, for the Tab card's components page. Files of any other
 `KKCS` version are not read; the batch is fetched again.
+
+Version 15 (MEM-22, 2026-12-11) moves the detail-only fields out of the subject
+records into a detail section at the end of the payload, so a batch loaded from
+the card keeps them off the heap. Per subject the detail record holds: `u16`
+count + `u32` ids of the visually similar subjects, the same for the
+amalgamations, the meaning and reading mnemonics (`u16`-length strings), the
+parts of speech (`u16` count + strings) and the context sentences (`u16` count +
+`ja`, `en` strings). The subject records keep everything else, including the
+hints and the study-material notes (the feedback line shows them on every wrong
+answer). Payload layout:
+
+```
+u16 subject_count | subject records | u16 component_count | component records
+u16 count | count x { u32 subject_id, u32 offset, u32 length, u32 crc32 }
+detail records (back to back, each guarded by its own crc32)
+u32 detail_section_offset      (last four payload bytes; points at the `count`)
+```
+
+`offset` is relative to the payload start. The whole-file readers walk the
+section to check the table (ids match the subjects, offsets are contiguous, the
+trailer agrees) and then drop it. `readSubjectDetail()` reads one subject's
+record with the header, the trailer, the count, the table entries up to the id
+and the record, and checks the record's CRC; it does not verify the whole-file
+CRC. A v14 file (detail inline in the subject records) is refused by every
+reader, so it is never misread: the batch is fetched again and saved as v15.
+The writer refuses a subject without a detail record.
+The catalog `KKSB` payload (one subject per file) still carries the detail
+fields inline and is unchanged (version 2).
 
 ---
 
@@ -970,8 +998,10 @@ blocked by the 429 or 401 gate, the item stays `ambiguous`.
 
 `KKCS` stores variable-length subject records: id, type, level and characters;
 count-prefixed meanings/readings and synonym/whitelist/blacklist lists;
-component/similar/amalgamation ID lists; mnemonic, hint and note strings; parts
-of speech and context sentences; and the review-statistics counters. Every
+component ID lists; hint and note strings; and the review-statistics counters.
+Since v15 the similar/amalgamation ID lists, the mnemonics, the parts of speech
+and the context sentences live in a detail section with an offset table (see the
+subject file versions above). Every
 string is `u16` length + UTF-8. There is no fixed-size subject record or shared
 string pool.
 
@@ -1015,7 +1045,7 @@ Both `KKCA` (`/kanikey/state`) and `KKCS` (`/kanikey/cache`) start with the same
 
 ```
 0   magic         4 B   "KKCA" or "KKCS"
-4   version       u16   `KKCA` 12 / `KKCS` 14 (other `KKCS` versions are not read)
+4   version       u16   `KKCA` 12 / `KKCS` 15 (other `KKCS` versions are not read)
 6   reserved      u16   0
 8   saved_at      u32   UTC epoch; 0 when the clock was not trusted
 12  account_key   u32   FNV-1a of the API token

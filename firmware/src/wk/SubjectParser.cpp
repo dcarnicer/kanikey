@@ -110,6 +110,7 @@ public:
 
         if (kind == ObjKind::Item) {
             current_ = Subject{};
+            detail_ = SubjectDetail{};
             active_ = true;
             hasSubjectData_ = false;
         } else if (kind == ObjKind::SubjectData) {
@@ -132,8 +133,8 @@ public:
                 current_.readings.push_back(std::move(currentReading_));
         } else if (kind == ObjKind::Context) {
             if (details_ && (!currentContext_.en.empty() || !currentContext_.ja.empty()) &&
-                current_.contextSentences.size() < 4)
-                current_.contextSentences.push_back(std::move(currentContext_));
+                detail_.contextSentences.size() < 4)
+                detail_.contextSentences.push_back(std::move(currentContext_));
         } else if (kind == ObjKind::Auxiliary) {
             if (auxHasMeaning_ && auxHasType_) {
                 if (auxType_ == "whitelist")
@@ -149,6 +150,8 @@ public:
         } else if (kind == ObjKind::Item) {
             if (active_ && hasSubjectData_ && current_.id) {
                 audioChooseSubjectUrls(current_);
+                current_.detail = std::make_shared<const SubjectDetail>(std::move(detail_));
+                detail_ = SubjectDetail{};
                 out_->push_back(std::move(current_));
             }
             active_ = false;
@@ -267,8 +270,8 @@ public:
             if (pending_ == Key::AudioGender && value == "male") currentAudio_.voice = 1;
             if (pending_ == Key::AudioPronunciation) currentAudio_.pronunciation = std::string(value);
         } else if (depth_ == 5 && arrayKind_[5] == ArrayKind::PartsOfSpeech) {
-            if (details_ && !value.empty() && current_.partsOfSpeech.size() < 8)
-                current_.partsOfSpeech.emplace_back(value);
+            if (details_ && !value.empty() && detail_.partsOfSpeech.size() < 8)
+                detail_.partsOfSpeech.emplace_back(value);
         } else if (depth_ == 6) {
             switch (objectKind_[6]) {
                 case ObjKind::Meaning:
@@ -311,11 +314,11 @@ public:
             if (arrayKind_[5] == ArrayKind::Components) {
                 current_.componentSubjectIds.push_back(static_cast<uint32_t>(value));
             } else if (arrayKind_[5] == ArrayKind::Similar) {
-                if (current_.visuallySimilarSubjectIds.size() < 32)
-                    current_.visuallySimilarSubjectIds.push_back(static_cast<uint32_t>(value));
+                if (detail_.visuallySimilarSubjectIds.size() < 32)
+                    detail_.visuallySimilarSubjectIds.push_back(static_cast<uint32_t>(value));
             } else if (arrayKind_[5] == ArrayKind::Amalgamation) {
-                if (current_.amalgamationSubjectIds.size() < 32)
-                    current_.amalgamationSubjectIds.push_back(static_cast<uint32_t>(value));
+                if (detail_.amalgamationSubjectIds.size() < 32)
+                    detail_.amalgamationSubjectIds.push_back(static_cast<uint32_t>(value));
             }
         }
         pending_ = Key::None;
@@ -345,9 +348,9 @@ public:
             if (pending_ == Key::Characters)
                 current_.characters.clear();
             else if (details_ && pending_ == Key::MeaningMnemonic)
-                current_.meaningMnemonic.clear();
+                detail_.meaningMnemonic.clear();
             else if (details_ && pending_ == Key::ReadingMnemonic)
-                current_.readingMnemonic.clear();
+                detail_.readingMnemonic.clear();
             else if (details_ && pending_ == Key::MeaningHint)
                 current_.meaningHint.clear();
             else if (details_ && pending_ == Key::ReadingHint)
@@ -470,12 +473,12 @@ private:
             case Key::Characters: current_.characters = std::string(value); break;
             case Key::MeaningMnemonic:
                 if (details_) {
-                    assignStripped(&current_.meaningMnemonic, value);
+                    assignStripped(&detail_.meaningMnemonic, value);
                 }
                 break;
             case Key::ReadingMnemonic:
                 if (details_) {
-                    assignStripped(&current_.readingMnemonic, value);
+                    assignStripped(&detail_.readingMnemonic, value);
                 }
                 break;
             case Key::MeaningHint:
@@ -547,6 +550,7 @@ private:
     std::vector<Subject>* out_;
     bool details_ = false;
     Subject current_;
+    SubjectDetail detail_;  // MEM-22: moved into current_.detail when the item closes
     Meaning currentMeaning_;
     Reading currentReading_;
     ContextSentence currentContext_;
@@ -574,6 +578,7 @@ std::vector<Subject> parseSubjects(const JsonValue& root, bool details) {
         const JsonValue* d = item.find("data");
         if (!d || !d->isObject()) continue;
         Subject s;
+        SubjectDetail det;
         if (const JsonValue* id = item.find("id"); id && id->isNumber())
             s.id = static_cast<uint32_t>(id->number);
         if (const JsonValue* o = item.find("object"); o && o->isString())
@@ -644,14 +649,14 @@ std::vector<Subject> parseSubjects(const JsonValue& root, bool details) {
         if (const JsonValue* similar = d->find("visually_similar_subject_ids");
             similar && similar->isArray()) {
             for (const JsonValue& c : similar->array)
-                if (c.isNumber() && s.visuallySimilarSubjectIds.size() < 32)
-                    s.visuallySimilarSubjectIds.push_back(static_cast<uint32_t>(c.number));
+                if (c.isNumber() && det.visuallySimilarSubjectIds.size() < 32)
+                    det.visuallySimilarSubjectIds.push_back(static_cast<uint32_t>(c.number));
         }
         if (const JsonValue* amalg = d->find("amalgamation_subject_ids");
             amalg && amalg->isArray()) {
             for (const JsonValue& c : amalg->array)
-                if (c.isNumber() && s.amalgamationSubjectIds.size() < 32)
-                    s.amalgamationSubjectIds.push_back(static_cast<uint32_t>(c.number));
+                if (c.isNumber() && det.amalgamationSubjectIds.size() < 32)
+                    det.amalgamationSubjectIds.push_back(static_cast<uint32_t>(c.number));
         }
         if (details) {
             auto textField = [d](const char* key) {
@@ -662,16 +667,16 @@ std::vector<Subject> parseSubjects(const JsonValue& root, bool details) {
                 const JsonValue* v = d->find(key);
                 return v && v->isString() ? collapseSpaces(trim(v->string)) : std::string();
             };
-            s.meaningMnemonic = textField("meaning_mnemonic");
-            s.readingMnemonic = textField("reading_mnemonic");
+            det.meaningMnemonic = textField("meaning_mnemonic");
+            det.readingMnemonic = textField("reading_mnemonic");
             s.meaningHint = textField("meaning_hint");
             s.readingHint = textField("reading_hint");
             s.meaningNote = noteField("meaning_note");
             s.readingNote = noteField("reading_note");
             if (const JsonValue* pos = d->find("parts_of_speech"); pos && pos->isArray()) {
                 for (const JsonValue& p : pos->array)
-                    if (p.isString() && !p.string.empty() && s.partsOfSpeech.size() < 8)
-                        s.partsOfSpeech.push_back(p.string);
+                    if (p.isString() && !p.string.empty() && det.partsOfSpeech.size() < 8)
+                        det.partsOfSpeech.push_back(p.string);
             }
             if (const JsonValue* ctx = d->find("context_sentences"); ctx && ctx->isArray()) {
                 for (const JsonValue& c : ctx->array) {
@@ -681,8 +686,8 @@ std::vector<Subject> parseSubjects(const JsonValue& root, bool details) {
                     if (const JsonValue* ja = c.find("ja"); ja && ja->isString())
                         sentence.ja = ja->string;
                     if (sentence.en.empty() && sentence.ja.empty()) continue;
-                    s.contextSentences.push_back(std::move(sentence));
-                    if (s.contextSentences.size() >= 4) break;
+                    det.contextSentences.push_back(std::move(sentence));
+                    if (det.contextSentences.size() >= 4) break;
                 }
             }
         }
@@ -740,6 +745,7 @@ std::vector<Subject> parseSubjects(const JsonValue& root, bool details) {
         if (hasStats) s.hasReviewStats = true;
         if (s.id) {
             audioChooseSubjectUrls(s);
+            s.detail = std::make_shared<const SubjectDetail>(std::move(det));
             out.push_back(std::move(s));
         }
     }

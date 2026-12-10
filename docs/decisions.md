@@ -1907,3 +1907,49 @@ policy closed the clients.
 `off before deep sleep`, `[wifi] rejoin after idle off`,
 `[wifi] fast rejoin ch X ok|failed (N ms)`, `[wifi] connected in N ms (fast)`.
 Spec row: `docs/spec/12-memory.md`, MEM-32.
+
+## 2026-12-11 — MEM-22: detail-only fields off the resident `Subject`
+
+**Context.** A review question with a 20-subject batch loaded from the card
+left 86–92 KB free but a largest block of only 32–39 KB (about 30 KB less with
+Wi-Fi up), short of the `docs/spec/12-memory.md` §4 target, so the order's
+MEM-22 step went ahead. A reviewed subject carried its mnemonics, context
+sentences, parts of speech and related ids (~100 small blocks per batch) although
+only the Tab card and the lesson card read them.
+
+**Decision.**
+- `Subject` loses `meaningMnemonic`, `readingMnemonic`, `partsOfSpeech`,
+  `contextSentences`, `visuallySimilarSubjectIds` and `amalgamationSubjectIds`.
+  They are a `SubjectDetail` behind `Subject::detail` (`shared_ptr<const>`, null
+  when not resident). `sizeof(Subject)` 384 → 296 B on the device.
+- The hints and study-material notes stay resident: the feedback line shows
+  them on every wrong answer, and a card read there would add latency to the
+  question frame. Component ids stay (the Tab components page and lessons use
+  them).
+- `subjects.bin` is KKCS v15: a detail section with an offset table at the end
+  of the payload (`docs/api-sync.md` §7.2). The old inline layout (v14) is not
+  read; the batch is fetched again, as for every earlier KKCS bump. The reader
+  that serves one subject checks the header, the account key and the record's
+  own CRC, not the whole-file CRC.
+- Parsers always attach a detail. A fresh batch keeps it until
+  `saveSubjectCache()` has written the file, then drops it; a batch loaded from
+  the card never has it. `subjectDetailFor()` resolves it for the Tab card
+  (batch file, then catalog, then a one-subject fetch with Wi-Fi up) and keeps
+  one for the open card; `releaseSubjectDetail()` frees it on close and when the
+  review ends. A save of a batch with no resident detail is skipped (the file is
+  unchanged); a mixed batch takes the missing records from the old file first,
+  and the writer refuses a subject without a record, so nothing is saved with
+  empty mnemonics.
+- Lessons, practice and the critical list read or fetch whole subjects (the
+  catalog payload is unchanged, KKSB v2) and keep their detail resident.
+
+**Rejected.** Moving the hints too (about 40 B + 2 strings more per subject): a
+wrong answer would read the card inside the feedback frame. A catalog-only
+design (no offset table): the batch file would need one open per subject and
+the catalog is not written for review batches.
+
+**Risk / check.** High: every reader of the six fields changed (Tab card,
+related page count, lesson pages, dev seed). Native tests cover the table
+layout, the version gate, the record CRC, the on-demand read equal to a full
+parse and the writer refusing a subject without detail. The heap gain and the
+card/offline paths need the device run in `docs/spec/12-memory.md` (MEM-22).

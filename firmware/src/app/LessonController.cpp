@@ -511,7 +511,11 @@ void showLesson() {
     // with the same title. The browser owns the page count so Left/Enter ask
     // the same number the card draws.
     std::vector<LessonPageView> pages;
-    for (const kk::LessonPageText& topic : kk::buildLessonPages(*s, components)) {
+    // MEM-22: a lesson batch is fetched whole, so its detail is resident; the
+    // lookup also covers a subject that arrived without it.
+    const std::shared_ptr<const kk::SubjectDetail> detail = subjectDetailFor(*s);
+    const std::vector<kk::LessonPageText> topics = kk::buildLessonPages(*s, *detail, components);
+    for (const kk::LessonPageText& topic : topics) {
         const std::vector<std::string> lines = wrapLines(d, topic.body, 232);
         for (size_t start = 0; start < lines.size(); start += 3) {
             LessonPageView page;

@@ -3,6 +3,7 @@
 // from explicit view data. The app adapter fills the views from its session
 // state and keeps startWrite()/present().
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -71,6 +72,9 @@ struct ReviewDetailView {
     int pages = 1;
     int kind = 0;  // detailPageKind() for this page
     kk::AudioHint audio = kk::AudioHint::None;
+    // MEM-22: the subject's mnemonics, parts of speech and context sentences
+    // (subjectDetailFor()); null draws as empty.
+    std::shared_ptr<const kk::SubjectDetail> detail;
     // Component rows (MEM-20): records, so a component need not be a full
     // Subject. Drawn in order, at most four.
     std::vector<kk::SubjectRef> components;

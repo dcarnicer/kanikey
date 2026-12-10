@@ -2,6 +2,8 @@
 // workload guard, the local batch quiz, the start plan and the card topics.
 #include <unity.h>
 
+#include "test_detail.h"
+
 #include <algorithm>
 #include <cstring>
 #include <vector>
@@ -46,14 +48,14 @@ Subject lessonVocabulary(uint32_t id) {
     s.characters = "食べる";
     s.meanings = {{"eat", true, true}, {"consume", false, true}};
     s.readings = {{"たべる", true, true, ReadingType::Kunyomi}};
-    s.meaningMnemonic = "To eat is to enjoy a meal.";
-    s.readingMnemonic = "Tabe sounds like table.";
+    dtl(s).meaningMnemonic = "To eat is to enjoy a meal.";
+    dtl(s).readingMnemonic = "Tabe sounds like table.";
     s.meaningHint = "Think of food.";
     s.readingHint = "The okurigana is べる.";
     s.meaningNote = "My meaning note.";
     s.readingNote = "My reading note.";
-    s.partsOfSpeech = {"verb", "ichidan"};
-    s.contextSentences = {{"毎日食べる。", "I eat every day."}};
+    dtl(s).partsOfSpeech = {"verb", "ichidan"};
+    dtl(s).contextSentences = {{"毎日食べる。", "I eat every day."}};
     return s;
 }
 
@@ -443,9 +445,9 @@ static void test_lesson_order_from_value() {
 
 static void test_lesson_pages_kanji_topics() {
     Subject kanji = lessonKanji(1);
-    kanji.meaningMnemonic = "Eat with your mouth.";
+    dtl(kanji).meaningMnemonic = "Eat with your mouth.";
     kanji.meaningHint = "Think of a mouth.";
-    kanji.readingMnemonic = "Shoku sounds like shock.";
+    dtl(kanji).readingMnemonic = "Shoku sounds like shock.";
     kanji.readingHint = "Long o.";
     kanji.meaningNote = "A kanji note.";
     kanji.readingNote = "A reading note.";
@@ -467,9 +469,32 @@ static void test_lesson_pages_kanji_topics() {
     TEST_ASSERT_NOT_NULL(strstr(pages[2].body.c_str(), "Reading note: A reading note."));
 }
 
+// MEM-22: a subject without resident detail builds its pages from a detail the
+// app loaded on demand; the same pages come out as with the detail attached.
+static void test_lesson_pages_use_loaded_detail() {
+    Subject withDetail = lessonKanji(1);
+    dtl(withDetail).meaningMnemonic = "Eat with your mouth.";
+    dtl(withDetail).readingMnemonic = "Shoku sounds like shock.";
+    withDetail.meaningHint = "Think of a mouth.";
+    Subject bare = withDetail;
+    bare.detail.reset();
+
+    const std::vector<LessonPageText> attached = buildLessonPages(withDetail, {});
+    const std::vector<LessonPageText> missing = buildLessonPages(bare, {});
+    TEST_ASSERT_NULL(strstr(missing[0].body.c_str(), "Eat with your mouth."));
+    TEST_ASSERT_NOT_NULL(strstr(missing[0].body.c_str(), "Hint: Think of a mouth."));
+
+    const std::vector<LessonPageText> loaded = buildLessonPages(bare, *withDetail.detail, {});
+    TEST_ASSERT_EQUAL_UINT32(attached.size(), loaded.size());
+    for (size_t i = 0; i < attached.size(); ++i) {
+        TEST_ASSERT_EQUAL_STRING(attached[i].title, loaded[i].title);
+        TEST_ASSERT_EQUAL_STRING(attached[i].body.c_str(), loaded[i].body.c_str());
+    }
+}
+
 static void test_lesson_pages_radical_skips_reading() {
     Subject radical = lessonRadical(2);
-    radical.meaningMnemonic = "The ground under your feet.";
+    dtl(radical).meaningMnemonic = "The ground under your feet.";
     const std::vector<LessonPageText> pages = buildLessonPages(radical, {});
     TEST_ASSERT_EQUAL_UINT32(1, pages.size());
     TEST_ASSERT_EQUAL_STRING("Meaning", pages[0].title);
@@ -485,8 +510,8 @@ static void test_lesson_pages_context_only_when_present() {
     TEST_ASSERT_NOT_NULL(strstr(withContext.back().body.c_str(), "Parts of speech: verb, ichidan"));
     TEST_ASSERT_NOT_NULL(strstr(withContext.back().body.c_str(), "I eat every day."));
 
-    vocabulary.partsOfSpeech.clear();
-    vocabulary.contextSentences.clear();
+    dtl(vocabulary).partsOfSpeech.clear();
+    dtl(vocabulary).contextSentences.clear();
     const std::vector<LessonPageText> withoutContext = buildLessonPages(vocabulary, {});
     for (const LessonPageText& page : withoutContext)
         TEST_ASSERT_TRUE(strcmp(page.title, "Context") != 0);
@@ -494,7 +519,7 @@ static void test_lesson_pages_context_only_when_present() {
 
 static void test_lesson_pages_notes_page_omitted_when_empty() {
     Subject kanji = lessonKanji(1);
-    kanji.meaningMnemonic = "A mnemonic.";
+    dtl(kanji).meaningMnemonic = "A mnemonic.";
     const std::vector<LessonPageText> pages = buildLessonPages(kanji, {});
     TEST_ASSERT_EQUAL_UINT32(2, pages.size());
     TEST_ASSERT_EQUAL_STRING("Meaning", pages[0].title);
@@ -591,6 +616,7 @@ void run_les_tests() {
     RUN_TEST(test_lesson_order_unknown_level_stays_last_in_type_groups);
     RUN_TEST(test_lesson_order_from_value);
     RUN_TEST(test_lesson_pages_kanji_topics);
+    RUN_TEST(test_lesson_pages_use_loaded_detail);
     RUN_TEST(test_lesson_pages_radical_skips_reading);
     RUN_TEST(test_lesson_pages_context_only_when_present);
     RUN_TEST(test_lesson_pages_notes_page_omitted_when_empty);
