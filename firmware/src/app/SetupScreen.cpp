@@ -6,6 +6,7 @@
 
 #include "ui/Icons.h"
 #include "ui/Text.h"
+#include "ui/SetupLayout.h"
 #include "ui/UiFont.h"
 
 namespace kk::app {
@@ -47,38 +48,41 @@ void drawSetupScreen(lgfx::LovyanGFX& d, const SetupView& view) {
     d.drawString(right, 233, 5);
     d.setTextDatum(lgfx::top_left);
 
+    namespace L = ui::setuplayout;
     if (view.apMode) {
-        drawLine(d, "Join this Wi-Fi", 38, ui::kDim);
-        ui::drawIcon(d, ui::kIconWifi, 8 + d.textWidth("Join this Wi-Fi") + 5, 36, ui::kDim);
-        drawLine(d, view.ssid, 52, ui::kText, 2);
-        drawLine(d, "Password", 74, ui::kDim);
-        drawLine(d, view.apPassword, 86, ui::kText);
-        drawLine(d, "Open", 100, ui::kDim);
-        drawLine(d, view.url, 110, ui::kAccentHi);
-        drawLine(d, "Esc: cancel", 125, ui::kFaint, 0);
+        drawLine(d, "Join this Wi-Fi", L::kApJoin.y, ui::kDim);
+        ui::drawIcon(d, ui::kIconWifi, 8 + d.textWidth("Join this Wi-Fi") + 5, L::kApJoin.y - 2,
+                     ui::kDim);
+        drawLine(d, view.ssid, L::kApSsid.y, ui::kText, 2);
+        drawLine(d, "Password", L::kApPassLabel.y, ui::kDim);
+        drawLine(d, view.apPassword, L::kApPass.y, ui::kText);
+        drawLine(d, "Open", L::kApOpenLabel.y, ui::kDim);
+        drawLine(d, view.url, L::kApUrl.y, ui::kAccentHi);
+        drawLine(d, "Esc: cancel", L::kApHint.y, ui::kFaint, 0);
     } else {
-        drawLine(d, "Connected", 36, ui::kOk);
-        ui::drawIcon(d, ui::kIconWifi, 8 + d.textWidth("Connected") + 5, 34, ui::kOk);
-        drawLine(d, view.ssid, 48, ui::kText, 2);
-        drawLine(d, "Open on this network", 66, ui::kDim);
-        drawLine(d, view.url, 76, ui::kAccentHi);
+        drawLine(d, "Connected", L::kStConnected.y, ui::kOk);
+        ui::drawIcon(d, ui::kIconWifi, 8 + d.textWidth("Connected") + 5, L::kStConnected.y - 2,
+                     ui::kOk);
+        drawLine(d, view.ssid, L::kStSsid.y, ui::kText, 2);
+        drawLine(d, "Open on this network", L::kStOpenLabel.y, ui::kDim);
+        drawLine(d, view.url, L::kStUrl.y, ui::kAccentHi);
         // The station page asks for this code. It is shown here and nowhere
         // else: a page that carried it could be read by any LAN host.
         if (!view.sessionCode.empty())
-            drawLine(d, "Page code " + view.sessionCode, 88, ui::kText, 2);
+            drawLine(d, "Page code " + view.sessionCode, L::kStCode.y, ui::kText, 2);
         if (view.tokenValidated)
             drawLine(d,
                      "Token OK: " + view.tokenUser + " L" + std::to_string(view.tokenLevel),
-                     106, ui::kOk);
+                     L::kStToken.y, ui::kOk);
         else if (view.tokenConfigured)
-            drawLine(d, "Token stored: validate on the page", 106, ui::kDim);
+            drawLine(d, "Token stored: validate on the page", L::kStToken.y, ui::kDim);
         else
-            drawLine(d, "Token needed: enter it on the page", 106, ui::kWarn);
+            drawLine(d, "Token needed: enter it on the page", L::kStToken.y, ui::kWarn);
         drawLine(d, view.message.size() ? view.message
                                         : "Font: " + view.fontPackStatus,
-                 113, ui::kFaint, 0);
-        drawLine(d, "Rad: " + view.radicalPackStatus, 121, ui::kFaint, 0);
-        drawLine(d, "Enter code on page  Esc: cancel", 128, ui::kFaint, 0);
+                 L::kStMessage.y, ui::kFaint, 0);
+        drawLine(d, "Rad: " + view.radicalPackStatus, L::kStRad.y, ui::kFaint, 0);
+        drawLine(d, "Enter code on page  Esc: cancel", L::kStHint.y, ui::kFaint, 0);
     }
 }
 
