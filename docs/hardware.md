@@ -988,6 +988,115 @@ at sector 0x0d1000; the ROM loader (`--no-stub`) reads it.
   - STO-01: the per-save times and a cut between the two renames.
   - The release image.
 
+### 2026-12-10 — REV-13/14, MEM-31 and MEM-03 on the device (dev images)
+
+Cardputer ADV `9c:cc:01:e0:aa:c8`, 32 GB card, dev image from main `e4aea64`
+unless a run names another. The card kept its `/kanikey/` state: settings and
+credentials loaded, outbox 0. Driven over serial with `K`/`y`/`e`; screenshots
+with `p` (not committed). The images were swapped with
+`esptool --after no-reset read-mac` (the USB reset reaches the ROM loader
+without the buttons), `write-flash 0x0 <factory.bin>`, then
+`--after watchdog-reset`.
+
+**REV-13/REV-14 (synthetic `C` cache).** The boot sync could not join
+"Shimokitazawa" at first (`attempt 1 failed after 15099 ms, status 0`, twice),
+so these runs used the synthetic cache (6 assignments, level 3) and nothing
+reached the WaniKani account. A retry later the same evening joined in 2.4 s.
+
+- **REV-14.**
+  - R14 Hidden: Esc in a review shows three rows, `Continue`, `End session`
+    and `Settings`. Down from Continue reaches End session; Down from Settings
+    wraps to Continue and Up from Continue wraps to Settings. Enter on
+    Settings opens Settings; Esc returns to the pause menu.
+  - R14 Shown: four rows, `Continue`, `Wrap up`, `End session`, `Settings`;
+    Down twice from Continue reaches End session.
+- **REV-13 (R13 On).**
+  - CORRECT feedback shows `Enter: next  Bksp: wrong`.
+  - Open item (写真, meaning before reading): `Backspace` logs
+    `[review] mark wrong`, the frame turns to NOT QUITE and the outbox stays
+    at 0.
+  - Completed item (the radical, one part): the answer logs `[outbox] queued
+    seq 1 assignment 1001` and the cache drops to 5 due. `Backspace` logs
+    `[outbox] seq 1 withdrawn after write`, `[review] mark wrong` and
+    `[cache] snapshot saved: 6 assignments, 6 due`; `o` reads 0 items. The
+    feedback shows NOT QUITE with `Enter: next  Tab: details`.
+  - End session afterwards: snapshot 6 assignments, 6 due; outbox 0.
+- **Found (not fixed).** On the CORRECT feedback for 人 (reading じん、にん,
+  large answer font), the `You typed` and `Answer` labels were cut to `Y` and
+  `A`. The radical's NOT QUITE frame and the 小学生 CORRECT frame drew both
+  labels in full.
+
+**MEM-31 (real account, read-only).** After `X` the device synced the real
+cache again (488 due, 115 lessons).
+
+- A full boot sync (35 requests, `api.wanikani.com`), the OTA check
+  (`github.com` and `objects.githubusercontent.com`, `Up to date: v0.2.0`) and
+  16 audio clips from `files.wanikani.com` logged no `[tls] ca fallback`.
+- The lesson-batch audio burst after a fresh review fetch:
+  `burst: 8 clips, 1 handshakes, 0 reconnects` (MEM-30 still reuses the
+  connection with `connectTls`). The post-sync refill drains outside a burst
+  and pays one handshake per clip, as before MEM-30.
+- A/B against the pre-MEM-31 dev image (`3275128`), same sequence on both:
+  `r`, the automatic sync skipped (`cache is recent`), then a manual full sync
+  (17 requests):
+
+  | Point | Before MEM-31 | MEM-31 |
+  |---|---:|---:|
+  | First request, before → after (free / largest) | 133,244 / 90,100 → 103,064 / 34,804 | 133,196 / 90,100 → 103,096 / 53,236 |
+  | Minimum free after the first handshake | 70,160 | 89,224 |
+  | Minimum free over the whole sync | 70,160 | **87,360** |
+  | Home after the sync (`hh`) | 127,652 / 40,948, 68% | 127,640 / 49,140, 62% |
+  | `api.wanikani.com` connect | 1,251–1,375 ms (2) | 1,180–1,391 ms (10) |
+
+  The lowest free heap during a sync rises by about 17 KB and the largest
+  block after the first handshake by about 18 KB; the steady free heap is
+  unchanged, as expected for a transient parse.
+
+**MEM-03 (pioarduino 55.03.313, real account, no writes).** The
+`cardputer-adv-dev` image from `spec/MEM-03-pioarduino-313` (`eff8a7e`,
+Arduino 3.3.13, IDF 5.5.6, tuned core) against main (`e4aea64`, Arduino
+3.3.11, IDF 5.5.5). Same sequence on both: `r`; `h`/`hh` on Home; a manual
+full sync; Enter (batch from the card); answer only the meaning of a vocab
+item, so nothing completes; End session; `H` and Enter (fresh fetch); answer
+a meaning, `D`, `r` for the clip; End session. Outbox 0 throughout. The
+shuffled queue put different items first, so the review points differ by item.
+
+| Point (§5 of `docs/spec/12-memory.md`) | 3.3.11 | 3.3.13 |
+|---|---:|---:|
+| Boot heap, before SD | 210,076 / 163,828 | 208,760 / 163,828 |
+| SD mount | −8,700 B | −6,144 B |
+| 1. Home after boot, no Wi-Fi | 185,292 / 139,252, 25% | 186,532 / 139,252, 26% |
+| First request of the sync, before → after | 133,196 → 103,096 (−30.1 KB), min 89,224 | 134,412 → 104,244 (−30.2 KB), min 88,700 |
+| 2. Home after the sync | 127,612 / 49,140, 62%, min 80,332 | 128,784 / 49,140, 62%, min 81,664 |
+| 3. Review question, batch from the card | 86,168 / 32,756 (小学生) | 92,332 / 38,900 (寺, radical) |
+| 4. Review after a fresh fetch | 91,268 / 31,732, stack 9,228 | 86,772 / 31,732, stack 9,212 |
+| 5. Meaning feedback, Wi-Fi off | 81,240 / 32,756 | 82,028 / 31,732 |
+| 6. During a clip (`alloc 29536`) | 51,316 / 31,732, min 49,496 | 46,760 / 31,732, min 44,892 |
+| 7. Home after End session and the clip | 126,060 / 32,756, 75% | 125,388 / 31,732, 75% |
+| `api.wanikani.com` connect | 1,180–1,391 ms (12, both images) | **2,147–2,353 ms (3)** |
+
+- The heap does not regress: Home is about 1.2 KB higher in spite of the
+  +1.3 KB static RAM, one TLS connection costs the same, and the review points
+  differ by the item on screen.
+- **Every `api.wanikani.com` connect takes about 0.9 s longer** on 3.3.13.
+  The 3.3.11 samples were taken before and after the 3.3.13 run on the same
+  network. The first `files.wanikani.com` handshake took 926 ms against
+  600–800 ms. The `CONFIG_MBEDTLS_*` lines of the two `sdkconfig` files are
+  identical. The new defaults are `ESP_WIFI_RX_BA_WIN` 8 → 16 and
+  `LWIP_TCP_OOSEQ_MAX_PBUFS` 4 → 0, neither of which explains a CPU-bound
+  handshake, so the cause is not found yet.
+- A cold `cardputer-adv-dev` build in the MEM-03 worktree, with the core
+  libraries back at the prebuilt state after the `paperdiy` build, fails:
+  `"CORE_DEBUG_LEVEL" redefined [-Werror]` in the esp-modbus managed
+  component. The branch's own sequence (release first, then dev) had built.
+
+**Not run.** The sent `incorrect_*_answers` after a mark-wrong: it needs a
+real review on the owner's account.
+
+**Afterwards.** Main `e4aea64` dev image back on the device; R13 Off, R14
+Shown, sleep 120 s, synthetic cache cleared and the real cache synced again;
+outbox 0. The three images are kept in `/tmp/kk-hw` (not committed).
+
 ## STO-05 hardware checks (pending)
 
 Host build: review (native tests `run_sto05_tests`, 9 cases). Tick each item
@@ -1170,6 +1279,8 @@ instead.
 | `REV-09/12` | Back-to-back Off; minimal header | `cardputer-adv-dev` | 2026-11-20 | `pass` | R5 Off + R10 `Minimal`: the header showed only `REVIEWS` and `1/20` (no `SRS n %`); after 何月's meaning the next prompts were 門 and 小文字 meanings, not 何月's reading (with R5 On the reading follows at once, seen in REV-10/REV-11). Both values survived a reboot and were restored by the reset. |
 | `REV-10` | Backspace repeat, Fn/Ctrl clear, kana units, 64-byte cap | `cardputer-adv-dev` | 2026-11-20 | `pass` | Real review, 学 reading prompt through the matrix IME: `tabe` showed `たべ`, Backspace left `た` (romaji `ta`); `kann` gave `たかん`, Backspace left `たか` (romaji `taka`). Meaning prompt: `tabe` + Backspace left `tab`. Only wrong answers were typed and the session was dropped by a reboot; outbox stayed 0. Held-Backspace repeat, Fn/Ctrl+Backspace clear and the 64-byte cap (the box scrolls, so the length is not visible) remain; serial `K` cannot hold keys or add modifiers. 2026-11-20 by the owner on the keys: held Backspace deletes one, pauses, then repeats until empty and stops on release; Fn+Backspace and Ctrl+Backspace each cleared the field. |
 | `REV-11` | Mistakes list, navigation, `R` next batch, stage updates, layout | `cardputer-adv-dev` | 2026-11-20 | `partial` | Synthetic 6-item cache (`C`) with `devhost` to a local `slow_server.py log` (no WaniKani writes; six `POST /v2/reviews` with assignments 1001–1006 reached the test server, each `200 {}`). Summary: `6 REVIEWS 61% 5m`, `No stage changes`, `7 mistakes`, `All reviews sent`, `Enter: home` and no `R: next batch` (0 due). Tab opened `1-3/3`: 人 `person M0 R1` じん, 写真 `photograph × zzz` しゃしん, 今夜 `tonight × zzz` こんや, each `pending` (the test server returns no stage); Down moved the focus, Esc returned to the stats, Enter went Home. The stats footer did not name Tab; it now reads `Enter: home  Tab: mistakes` (not yet seen on the panel). `R` with due remaining and real `SRS a -> b` stages remain. Side note: `konnya` types こんにゃ by design (`n'` before y, FIX-05). |
+| `REV-13` | Backspace on CORRECT marks the answer wrong; completed item leaves the outbox | `cardputer-adv-dev` | 2026-12-10 | `partial` | R13 On, synthetic `C` cache (no Wi-Fi): hint `Enter: next  Bksp: wrong`; open item → `[review] mark wrong`, outbox 0; completed radical → `queued seq 1`, then `seq 1 withdrawn after write`, cache back to 6 due, outbox 0. The sent `incorrect_*_answers` (needs Wi-Fi and a real review) remains. See 2026-12-10. |
+| `REV-14` | Pause rows with Wrap up hidden and shown | `cardputer-adv-dev` | 2026-12-10 | `pass` | R14 Hidden: `Continue / End session / Settings`; Down from Continue → End session; Up/Down wrap both ways; Enter on Settings opens Settings, Esc returns. R14 Shown: the four REV-05 rows. See 2026-12-10. |
 | `LES-01` | Browse a 5-card batch with all keys; no `[lesson] start` | `cardputer-adv-dev` | 2026-11-19 | `partial` | `L` fetched 5 lessons and showed the `1/5` list; Enter opened the `1/5 p1/4` card; no `[lesson] start`. The full page walk with Space/Left and the five-card sequence were not recorded. |
 | `LES-02` | Batch quiz of 5 with two mistakes; requeue; no outbox growth | `cardputer-adv-dev` | 2026-11-20 | `pass` | Real 5-lesson batch (以前, 月末, 仕組み, 金魚, 映画), all cards paged, `[lesson] quiz 5 items`. Two mistakes on 映画 (`zzz` meaning → `NOT QUITE` + cross, `You typed zzz`, `Answer Movie / Film`; `かな` reading). The other four completed in turn (`2/5`…`4/5`); 映画 came back last as `5/5` and passed (`CORRECT` + check). Enter opened `Start 5 lessons? / They join your reviews in about 4 hours`; Esc left without a `PUT /start` (none in the log). Outbox stayed `0 items`, Home still 115 lessons. |
 | `LES-03` | Start 5 on Wi-Fi, offline, already-started 422 | `cardputer-adv-dev` | 2026-11-19 | `partial` | A later real batch sent 5 `PUT /start`, all 200; Home dropped from 120 to 115 lessons. Offline start, 422 and already-started-elsewhere were not run; the confirmation/progress text was not recorded. |
@@ -1195,6 +1306,8 @@ instead.
 | `REM-02` | Reminder re-sleep, banner, key → quick sync | `cardputer-adv-dev` | 2026-11-20 | `pass` | With the owner at the device, dev `remind 30` six times on the real cache (469 due): every timer wake landed on the expected second (`drift 0 s`) with `due 469 banner yes`. No key in 30 s → `outcome expiry`, dark re-sleep until a key (runs 1–4); a key while asleep → `ended_by key`, normal boot (run 5); a key while the banner showed → `outcome key`, Home continued (run 6). Finding: the one-line accent banner read as the normal Home and was missed twice; it is now a full-width accent band (`469 reviews ready`), which the owner saw at once. Not run: M3 daily time, quiet hours at night, battery energy. |
 | `REM-03` | Answer/session/reminder cues, volume, heap | `cardputer-adv-dev` | 2026-11-20 | `pass` | Dev `cue chime|correct|wrong|end` all played through the speaker (260/190/120/380 ms, level 128); `cue vol low|high` played at 64/255. The first cue kept 7,880 B (104,340 → 96,460 B free; largest 77,812 B unchanged), later cues none. Nobody listened, so audibility per volume, input lag with M4 On in a review and the no-tone-in-sync/portal checks remain. 2026-11-20 with the owner listening: all six cues heard (chime, correct, wrong, end, low and high volume). Input lag with M4 On in a review and the sync/portal guard remain unobserved. |
 | `AUD-02/03` | Batch clip prefetch, MP3 playback, heap, stack | `cardputer-adv-dev` | 2026-11-20 | `partial` | Lesson batch fetch → `[audio] batch prefetch 5/5 clips, 107955 bytes, 3784 ms` (16–28 KB MP3s; it had skipped at 27,636 B largest until the canvas was released for it). Lesson card reading page shows `Q quiz  R: audio`; `R` played `2940 voice 0 (1 ch)`: `alloc 31616` (state 6,672 + scratch 16,240 + window 4,096 + 2×2,304 PCM), heap 48,880/29,684 during, `freed` after ~1.0 s for a ~1 s clip. A second `R` was refused at largest 22,516 B before the state/scratch split; after it, three `R` in a row all played and the heap came back to 77,016/45,044 B each time; loop stack free 15,476 B. Not heard by anyone (no listener); per-frame decode time, 100-cycle soak, review feedback/detail `R`, OGG-only/missing clips and current draw remain. M6 autoplay (2026-11-20): with `Autoplay audio: On` the first lesson card played `2940` once without `R` (`alloc 31616`, heap 41,116/20,468 during, `freed` ~1 s later) and paging or going back did not replay; M6 set back to Off. Owner listening 2026-11-20: 以前 played twice from the lesson card, clear and without dropouts. |
+| `MEM-31` | Per-host CA subsets: no `[tls] ca fallback` on sync/audio/OTA; heap marks against the full set | `cardputer-adv-dev` | 2026-12-10 | `pass` | No fallback on a 35-request sync, the GitHub OTA check or 16 clips. A/B on a 17-request manual sync: minimum free 70,160 → 87,360 B, largest block after the first handshake 34,804 → 53,236 B; steady free heap unchanged. See 2026-12-10. |
+| `MEM-03` | pioarduino 55.03.313: §5 heap points against 55.03.311 | `cardputer-adv-dev` (`eff8a7e`) | 2026-12-10 | `fail` | Heap does not regress (Home +1.2 KB, one TLS connection −30.2 vs −30.1 KB, review points within the item-to-item spread), but every `api.wanikani.com` connect takes 2.15–2.35 s against 1.18–1.39 s; cause not found. A cold dev build also fails on esp-modbus `-Werror`. Not merged. See 2026-12-10. |
 | `BT-01` | BLE HID host spike: pairing, reconnect, BLE-on-TLS heap | — | — | `todo` | Desktop probe done (NimBLE-Arduino 2.5.2 conditional go, compiled sizes in `docs/spec/10-bluetooth-paperdiy.md` §1.7); BT-02 seam merged and matrix typing re-checked. No BLE keyboard has been paired; the hardware run needs one. |
 | `PD-01…04` | PaperDIY board, 4× e-paper render, two-button UI, sleep cadence | — | — | `todo` | Code merged and `paperdiy`/`paperdiy-dev` build (2026-11-20); no PaperDIY hardware available, so every §2.6 check in `docs/spec/10-bluetooth-paperdiy.md` remains. |
 

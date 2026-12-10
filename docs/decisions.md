@@ -1821,10 +1821,11 @@ without the requeue rule (asked again at once, with a stale queue part).
   -untrusted <chain> <leaf>` before the change is merged. Update the chain
   comment at the top of `RootCerts.h` with the date.
 
-**Device check (pending):** the heap marks `[heap] tls wk`, `tls audio` and
-`tls ota` (dev-tools §2.6) on a dev build around a cold connect, against main.
-Confirm that no `[tls] ca fallback` line appears on a normal sync, an audio
-clip or an OTA check. Spec row: `docs/spec/12-memory.md`, MEM-31.
+**Device check (2026-12-10):** no `[tls] ca fallback` line on a full sync,
+the GitHub OTA check or 16 audio clips. On the same manual sync, the pre-MEM-31
+image reached a minimum of 70,160 B free and MEM-31 87,360 B; the largest block
+after the first handshake went from 34,804 to 53,236 B. Details in
+`docs/hardware.md` (2026-12-10). Spec row: `docs/spec/12-memory.md`, MEM-31.
 
 **Note.** The `RootCerts.h` comment used to point at an update section,
 "HTTPS for Get decks: embedded root CAs", that this file does not contain. The

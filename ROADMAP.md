@@ -12,7 +12,9 @@ all working state, settings and credentials moved to the SD card under
 the STO-05 card-pull rerun); and on 2026-12-10 REV-13 (mark a correct answer
 wrong), REV-14 (hide Wrap up), MEM-31 (per-host root CA subsets) and the
 BT-01 NimBLE probe env landed on main. MEM-03 (pioarduino 55.03.313) is built
-on its branch and waits for a device measurement. Product scope and UX live in [docs/design.md](docs/design.md),
+on its branch; on the device its heap matches 55.03.311, but every
+`api.wanikani.com` TLS connect takes about 0.9 s longer, so it is not merged.
+Product scope and UX live in [docs/design.md](docs/design.md),
 [docs/ux.md](docs/ux.md) and [docs/api-sync.md](docs/api-sync.md).
 
 Round 2 (branch `spec/round-2`, 2026-11-01): the fixes from the 2026-11-01
@@ -808,10 +810,10 @@ round 2.
 | Review feedback | REV-01, REV-03 | All accepted answers, synonyms, hint line | review (2026-11-19; hardware pending) |
 | Typo policy | REV-02 | WaniKani close-answer acceptance / Strict | review (2026-11-19; hardware pending) |
 | Review options | REV-04, REV-05, REV-06, REV-07, REV-08, REV-09, REV-10, REV-11, REV-12 | Orders, wrong C/A, wrap up, auto-advance, details on wrong, back-to-back, input editing, summary list, minimal header | review (2026-11-19; auto-advance/wrap-up/C/A smokes passed) |
-| Review options (specified 2026-11-22) | REV-13, REV-14 | Mark a correct answer wrong (R13, Off by default); hide Wrap up (R14, shown by default) | review (REV-13 2026-11-23, REV-14 2026-12-10; both on main 2026-12-10; hardware pending) |
-| Pioarduino 55.03.313 (specified 2026-11-22) | MEM-03 | Arduino 3.3.13 bump, WebServer hardening, `patch_pioarduino_cache.py` check, paperdiy-reader in step | built on `spec/MEM-03-pioarduino-313` (2026-12-10: needs PlatformIO 6.2; release −4.5 KB flash, +1.3 KB static RAM); not merged until the device heap points are measured |
+| Review options (specified 2026-11-22) | REV-13, REV-14 | Mark a correct answer wrong (R13, Off by default); hide Wrap up (R14, shown by default) | REV-14 done (hardware 2026-12-10); REV-13 review (undo passed on hardware 2026-12-10; the sent `incorrect_*_answers` check needs a real review on the owner's account) |
+| Pioarduino 55.03.313 (specified 2026-11-22) | MEM-03 | Arduino 3.3.13 bump, WebServer hardening, `patch_pioarduino_cache.py` check, paperdiy-reader in step | built on `spec/MEM-03-pioarduino-313` (2026-12-10: needs PlatformIO 6.2; release −4.5 KB flash, +1.3 KB static RAM); device-measured 2026-12-10: heap neutral, but each `api.wanikani.com` TLS connect takes ~0.9 s longer, so not merged |
 | State on the SD card (specified 2026-11-22) | STO-01…STO-07 | Stores, settings and credentials under `/kanikey/`, one-time LittleFS/NVS migration, no-card and card-pull paths | STO-01…04 done on the device; STO-05 review (card-pull rerun pending); STO-06 partial; STO-07 (drop LittleFS) after a release |
-| TLS root CAs per host (2026-12-10) | MEM-31 | Parse only the roots a host chains to; full-set fallback on a verify failure | done (host build); device heap marks pending |
+| TLS root CAs per host (2026-12-10) | MEM-31 | Parse only the roots a host chains to; full-set fallback on a verify failure | done (device-checked 2026-12-10: no CA fallback; minimum free heap during a sync +17 KB) |
 | Visual pack split | ONB-01, ONB-02 | Font/radical v2 packs, portal download/upload | review (2026-11-19; portal hardware pending) |
 | Submission policy | SPEED-01 | At session end / Every 5 / Immediately, summary send loop | review (2026-11-19; hardware pending) |
 | Light sleep | SPEED-06 | P5/P6 light sleep, timer/key wake, review deadline | review (2026-11-19; timer wake smoke, measurements pending) |
