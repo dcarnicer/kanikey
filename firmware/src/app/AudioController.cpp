@@ -12,6 +12,7 @@
 #include "app/CacheController.h"
 #include "platform/AudioCache.h"
 #include "platform/AudioPlayer.h"
+#include "platform/DevWifi.h"
 #include "platform/Sound.h"
 #include "platform/WkClient.h"
 #include "platform/DeviceSettings.h"
@@ -169,6 +170,7 @@ DrainResult drainOne(bool screenIdle, uint32_t spacingMs, uint32_t handshakeSec)
         const uint32_t bytes =
             kk::audioCacheFetchClip(SD, subjectId, voice, item.url, handshakeSec, &error);
         const uint32_t ms = millis() - t0;
+        kk::DevWifi::noteUse();  // MEM-32: a clip counts as link use
         gDrainRefused = false;
         if (bytes) {
             Serial.printf("[audio] clip %u ok %u B %u ms\n", static_cast<unsigned>(subjectId),

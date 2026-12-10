@@ -39,20 +39,20 @@ void drawDebugScreen(lgfx::LovyanGFX& d, const DebugView& view) {
     d.setTextDatum(lgfx::top_left);
 
     d.setTextColor(ui::kText, ui::kBg);
-    d.setTextFont(1);
+    d.setFont(ui::latinGlcdFont());
     d.drawString("M0 hardware check", 7, 54);
     d.setTextColor(ui::kFaint, ui::kBg);
     d.drawString(view.netLine, 7, 66);
 
     d.fillRect(4, 78, 232, 34, ui::kSurface);
     d.drawRect(4, 78, 232, 34, ui::kLine);
-    d.setTextFont(1);
+    d.setFont(ui::latinGlcdFont());
     for (int i = 0; i < 3; ++i) {
         d.setTextColor(i == 2 ? ui::kText : ui::kFaint, ui::kSurface);
         d.drawString(view.log[i], 9, 81 + i * 10);
     }
 
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(view.sdOk ? ui::kOk : ui::kWarn, ui::kBg);
     d.drawString(view.sdLine, 5, 117);
     d.setTextColor(ui::kFaint, ui::kBg);
@@ -80,7 +80,7 @@ void drawRadicalTestScreen(lgfx::LovyanGFX& d, kk::GlyphPack& fontPack,
     ui::applyFont(d, ui::UiFont::Title);
     d.setTextColor(ui::kBrand, ui::kBg);
     d.drawString("KaniKey", 6, 2);
-    d.setTextFont(1);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kDim, ui::kBg);
     d.drawString("radical test", 7, 22);
 
@@ -96,7 +96,7 @@ void drawRadicalTestScreen(lgfx::LovyanGFX& d, kk::GlyphPack& fontPack,
     snprintf(line, sizeof line, "subject %u  %s",
              static_cast<unsigned>(view.subjectId), ok ? "bitmap" : "missing");
     d.drawString(line, 8, 110);
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kFaint, ui::kBg);
     d.drawString("R <id>: load  Esc: back", 8, 124);
 }

@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "wk/Crc32.h"
+#include "wk/SubjectCodec.h"
 
 namespace kk {
 
@@ -21,7 +22,6 @@ constexpr uint16_t kMaxComponents = 256;
 constexpr uint16_t kMaxMeanings = 32;
 constexpr uint16_t kMaxReadings = 32;
 constexpr uint16_t kMaxList = 64;
-constexpr uint16_t kMaxContextSentences = 8;
 constexpr uint16_t kMaxString = 16384;
 constexpr size_t kStreamBufferBytes = 1024;
 
@@ -76,6 +76,7 @@ public:
         u16(static_cast<uint16_t>(s.size()));
         put(reinterpret_cast<const uint8_t*>(s.data()), s.size());
     }
+    void raw(const std::vector<uint8_t>& data) { put(data.data(), data.size()); }
     bool ok() const { return ok_; }
     void fail() { ok_ = false; }
     std::vector<uint8_t>& bytes() { return bytes_; }
@@ -150,6 +151,7 @@ public:
         if (source_) return take(v, 1);
         if (pos_ + 1 > size_) return fail();
         *v = data_[pos_++];
+        ++consumed_;
         return true;
     }
     bool u16(uint16_t* v) {
@@ -173,6 +175,7 @@ public:
             if (pos_ + n > size_) return fail();
             out->assign(reinterpret_cast<const char*>(data_ + pos_), n);
             pos_ += n;
+            consumed_ += n;
             return true;
         }
         if (n > remaining_) return fail();
@@ -193,6 +196,18 @@ public:
     // True when the payload was consumed exactly: no trailing bytes.
     bool done() const { return ok_ && (source_ ? remaining_ == 0 : pos_ == size_); }
     bool ok() const { return ok_; }
+    // Payload bytes consumed so far (the next read's payload offset).
+    size_t consumed() const { return consumed_; }
+    // Consumes `n` bytes without keeping them; they still count for the CRC.
+    bool skip(size_t n) {
+        uint8_t scratch[64];
+        while (n) {
+            const size_t chunk = n < sizeof scratch ? n : sizeof scratch;
+            if (!bytes(scratch, chunk)) return false;
+            n -= chunk;
+        }
+        return ok_;
+    }
     // CRC-32 over the consumed payload bytes (streaming mode).
     uint32_t crc() const { return crc_ ^ 0xFFFFFFFFu; }
 
@@ -206,6 +221,7 @@ private:
         if (pos_ + n > size_) return fail();
         std::memcpy(out, data_ + pos_, n);
         pos_ += n;
+        consumed_ += n;
         return true;
     }
     // Consumes exactly n bytes from the buffer, refilling it as needed.
@@ -221,6 +237,7 @@ private:
             out += chunk;
             n -= chunk;
             remaining_ -= chunk;
+            consumed_ += chunk;
         }
         return true;
     }
@@ -241,6 +258,7 @@ private:
     uint8_t buf_[kStreamBufferBytes];
     size_t end_ = 0;
     size_t remaining_ = 0;
+    size_t consumed_ = 0;
     uint32_t crc_ = 0xFFFFFFFFu;
     bool ok_ = true;
 };
@@ -498,32 +516,12 @@ void encodeSubject(Writer& w, const Subject& s) {
     w.u16(components);
     for (uint16_t i = 0; i < components; ++i) w.u32(s.componentSubjectIds[i]);
 
-    if (s.visuallySimilarSubjectIds.size() > kMaxList ||
-        s.amalgamationSubjectIds.size() > kMaxList) {
-        w.fail();
-        return;
-    }
-    w.u16(static_cast<uint16_t>(s.visuallySimilarSubjectIds.size()));
-    for (uint32_t id : s.visuallySimilarSubjectIds) w.u32(id);
-    w.u16(static_cast<uint16_t>(s.amalgamationSubjectIds.size()));
-    for (uint32_t id : s.amalgamationSubjectIds) w.u32(id);
-
-    w.str(s.meaningMnemonic);
-    w.str(s.readingMnemonic);
+    // The detail-only fields (related ids, mnemonics, parts of speech, context
+    // sentences) are not part of the resident record: see the detail section.
     w.str(s.meaningHint);
     w.str(s.readingHint);
     w.str(s.meaningNote);
     w.str(s.readingNote);
-    encodeStrings(w, s.partsOfSpeech);
-    if (s.contextSentences.size() > kMaxContextSentences) {
-        w.fail();
-        return;
-    }
-    w.u16(static_cast<uint16_t>(s.contextSentences.size()));
-    for (const ContextSentence& sentence : s.contextSentences) {
-        w.str(sentence.ja);
-        w.str(sentence.en);
-    }
     w.u32(s.meaningCorrect);
     w.u32(s.meaningIncorrect);
     w.u32(s.readingCorrect);
@@ -576,35 +574,9 @@ bool decodeSubject(Reader& r, Subject* s) {
         s->componentSubjectIds.push_back(id);
     }
 
-    uint16_t similar = 0;
-    if (!r.u16(&similar) || similar > kMaxList) return false;
-    s->visuallySimilarSubjectIds.reserve(similar);
-    for (uint16_t i = 0; i < similar; ++i) {
-        uint32_t id = 0;
-        if (!r.u32(&id)) return false;
-        s->visuallySimilarSubjectIds.push_back(id);
-    }
-    uint16_t amalgamations = 0;
-    if (!r.u16(&amalgamations) || amalgamations > kMaxList) return false;
-    s->amalgamationSubjectIds.reserve(amalgamations);
-    for (uint16_t i = 0; i < amalgamations; ++i) {
-        uint32_t id = 0;
-        if (!r.u32(&id)) return false;
-        s->amalgamationSubjectIds.push_back(id);
-    }
-
-    if (!r.str(&s->meaningMnemonic) || !r.str(&s->readingMnemonic) || !r.str(&s->meaningHint) ||
-        !r.str(&s->readingHint) || !r.str(&s->meaningNote) || !r.str(&s->readingNote))
+    if (!r.str(&s->meaningHint) || !r.str(&s->readingHint) || !r.str(&s->meaningNote) ||
+        !r.str(&s->readingNote))
         return false;
-    if (!decodeStrings(r, &s->partsOfSpeech)) return false;
-    uint16_t contextCount = 0;
-    if (!r.u16(&contextCount) || contextCount > kMaxContextSentences) return false;
-    s->contextSentences.reserve(contextCount);
-    for (uint16_t i = 0; i < contextCount; ++i) {
-        ContextSentence sentence;
-        if (!r.str(&sentence.ja) || !r.str(&sentence.en)) return false;
-        s->contextSentences.push_back(std::move(sentence));
-    }
     uint8_t hasStats = 0;
     if (!r.u32(&s->meaningCorrect) || !r.u32(&s->meaningIncorrect) || !r.u32(&s->readingCorrect) ||
         !r.u32(&s->readingIncorrect) || !r.u16(&s->meaningMaxStreak) ||
@@ -645,18 +617,56 @@ bool encodeComponents(Writer& w, const std::vector<SubjectRef>& components) {
     return w.ok();
 }
 
+// KKCS v15 detail section (MEM-22), after the components:
+//   u16 count | count x { u32 id, u32 offset, u32 length, u32 crc } | records
+//   then, as the last four payload bytes, u32 = payload offset of `count`.
+// `offset` is relative to the payload start and every record is a
+// subjectDetailEncode() blob guarded by its own CRC, so one subject's detail can
+// be read with three small reads and no pass over the file.
+constexpr size_t kDetailEntryBytes = 16;
+
 // Writes the whole subject-file payload. The vector and streaming encoders both
-// use it, so their bytes match.
+// use it, so their bytes match. A subject without detail makes the encoding
+// fail: it would otherwise be saved with empty mnemonics.
 bool encodeSubjectPayload(Writer& w, const std::vector<Subject>& subjects,
                           const std::vector<SubjectRef>& components) {
     w.u16(static_cast<uint16_t>(subjects.size()));
     for (const Subject& s : subjects) encodeSubject(w, s);
-    return encodeComponents(w, components) && w.ok();
+    if (!encodeComponents(w, components) || !w.ok()) return false;
+
+    const uint32_t detailStart = w.size();
+    struct Blob {
+        uint32_t length = 0;
+        uint32_t crc = 0;
+    };
+    std::vector<Blob> blobs(subjects.size());
+    std::vector<uint8_t> blob;
+    for (size_t i = 0; i < subjects.size(); ++i) {
+        if (!subjects[i].detail || !subjectDetailEncode(*subjects[i].detail, &blob)) return false;
+        blobs[i].length = static_cast<uint32_t>(blob.size());
+        blobs[i].crc = crc32(blob.data(), blob.size());
+    }
+    w.u16(static_cast<uint16_t>(subjects.size()));
+    uint32_t offset = detailStart + 2 + static_cast<uint32_t>(subjects.size() * kDetailEntryBytes);
+    for (size_t i = 0; i < subjects.size(); ++i) {
+        w.u32(subjects[i].id);
+        w.u32(offset);
+        w.u32(blobs[i].length);
+        w.u32(blobs[i].crc);
+        offset += blobs[i].length;
+    }
+    for (const Subject& s : subjects) {
+        if (!subjectDetailEncode(*s.detail, &blob)) return false;
+        w.raw(blob);
+    }
+    w.u32(detailStart);
+    return w.ok();
 }
 
-// Decodes the subject list and the component list from a payload reader and
-// requires the payload to be fully consumed. The caller validates the header CRC
-// (vector path) or the running CRC (streaming path).
+// Decodes the resident subject records and the component list, then walks the
+// detail section without keeping it (the table must be consistent with the
+// subjects), and requires the payload to be fully consumed. The caller
+// validates the header CRC (vector path) or the running CRC (streaming path).
 bool decodeSubjects(Reader& r, SubjectCache* cache) {
     uint16_t count = 0;
     if (!r.u16(&count) || count > kMaxSubjects) return false;
@@ -674,6 +684,22 @@ bool decodeSubjects(Reader& r, SubjectCache* cache) {
         if (!decodeSubjectRef(r, &ref)) return false;
         cache->components.push_back(ref);
     }
+
+    const size_t detailStart = r.consumed();
+    uint16_t entries = 0;
+    if (!r.u16(&entries) || entries != count) return false;
+    uint64_t expected = detailStart + 2 + static_cast<uint64_t>(count) * kDetailEntryBytes;
+    uint64_t total = 0;
+    for (uint16_t i = 0; i < count; ++i) {
+        uint32_t id = 0, offset = 0, length = 0, crc = 0;
+        if (!r.u32(&id) || !r.u32(&offset) || !r.u32(&length) || !r.u32(&crc)) return false;
+        if (id != cache->subjects[i].id || offset != expected) return false;
+        expected += length;
+        total += length;
+    }
+    if (total > 0xFFFFFFu || !r.skip(static_cast<size_t>(total))) return false;
+    uint32_t trailer = 0;
+    if (!r.u32(&trailer) || trailer != detailStart) return false;
     return r.done();
 }
 
@@ -849,6 +875,57 @@ bool readSubjectCache(ByteSource* source, size_t fileSize, SubjectCache* out) {
     if (r.crc() != get32(header + 20)) return false;
     *out = std::move(cache);
     return true;
+}
+
+bool readSubjectDetail(ByteRandomSource* source, uint32_t accountKey, uint32_t subjectId,
+                       SubjectDetail* out) {
+    if (!source || !out) return false;
+    const uint32_t fileSize = source->size();
+    if (fileSize < kCacheHeaderBytes + 2 + 4) return false;
+    uint8_t header[kCacheHeaderBytes];
+    if (!source->readAt(0, header, sizeof header)) return false;
+    if (std::memcmp(header, kSubjectsMagic, 4) != 0) return false;
+    if (get16(header + 4) != kSubjectsVersion || get16(header + 6) != 0) return false;
+    if (accountKey != 0 && get32(header + 12) != accountKey) return false;
+    const uint32_t payloadSize = get32(header + 16);
+    if (payloadSize != fileSize - kCacheHeaderBytes) return false;
+
+    uint8_t word[4];
+    if (!source->readAt(fileSize - 4, word, sizeof word)) return false;
+    const uint32_t detailStart = get32(word);
+    // The section holds at least its count and the trailer.
+    if (detailStart > payloadSize || payloadSize - detailStart < 2 + 4) return false;
+    uint8_t countBytes[2];
+    if (!source->readAt(kCacheHeaderBytes + detailStart, countBytes, sizeof countBytes))
+        return false;
+    const uint32_t count = get16(countBytes);
+    if (count > kMaxSubjects) return false;
+    const uint32_t tableEnd = detailStart + 2 + static_cast<uint32_t>(count * kDetailEntryBytes);
+    if (tableEnd > payloadSize - 4) return false;
+
+    for (uint32_t i = 0; i < count; ++i) {
+        uint8_t entry[kDetailEntryBytes];
+        if (!source->readAt(kCacheHeaderBytes + detailStart + 2 + i * kDetailEntryBytes, entry,
+                            sizeof entry))
+            return false;
+        if (get32(entry) != subjectId) continue;
+        const uint32_t offset = get32(entry + 4);
+        const uint32_t length = get32(entry + 8);
+        const uint32_t crc = get32(entry + 12);
+        // The record lies between the table and the trailer.
+        if (offset < tableEnd || length > payloadSize || offset > payloadSize - 4 ||
+            length > payloadSize - 4 - offset)
+            return false;
+        std::vector<uint8_t> blob(length);
+        if (length && !source->readAt(kCacheHeaderBytes + offset, blob.data(), length))
+            return false;
+        if (crc32(blob.data(), blob.size()) != crc) return false;
+        SubjectDetail detail;
+        if (!subjectDetailDecode(blob.data(), blob.size(), &detail)) return false;
+        *out = std::move(detail);
+        return true;
+    }
+    return false;
 }
 
 }  // namespace kk

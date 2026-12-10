@@ -24,5 +24,10 @@ struct LessonPageText {
 // The pages are always in this order and the Meaning page is always present.
 std::vector<LessonPageText> buildLessonPages(
     const Subject& subject, const std::vector<const Subject*>& components);
+// MEM-22: the detail-only fields come from `detail` (the subject's own detail
+// is not resident for a review batch). The overload above uses subject.detail.
+std::vector<LessonPageText> buildLessonPages(
+    const Subject& subject, const SubjectDetail& detail,
+    const std::vector<const Subject*>& components);
 
 }  // namespace kk

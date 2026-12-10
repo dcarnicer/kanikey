@@ -6,6 +6,7 @@
 
 #include "ui/HintBar.h"
 #include "ui/ListView.h"
+#include "ui/Text.h"
 #include "ui/UiFont.h"
 #include "ui/Widgets.h"
 #include "wk/Utf8.h"
@@ -52,7 +53,7 @@ void drawStudyRow(lgfx::LovyanGFX& d, int index, int x, int y, int width, bool f
     d.setTextColor(focus ? ui::kText : ui::kDim, focus ? ui::kSurfaceHi : ui::kBg);
     d.drawString(kStudyLabels[index], x, y + 2);
     if (view.counts[index][0]) {
-        d.setTextFont(0);
+        d.setFont(ui::latinGlcdFont());
         d.setTextDatum(lgfx::top_right);
         d.setTextColor(focus ? ui::kAccentHi : ui::kFaint,
                        focus ? ui::kSurfaceHi : ui::kBg);
@@ -82,7 +83,11 @@ void drawCriticalRow(lgfx::LovyanGFX& d, int index, int x, int y, int width, boo
     ui::applyFont(d, ui::UiFont::Small);
     d.setTextColor(focus ? ui::kText : ui::kDim, focus ? ui::kSurfaceHi : ui::kBg);
     char* end = label + strlen(label);
-    while (end > label + 1 && d.textWidth(label) > 178) *--end = '\0';
+    while (end > label + 1 && d.textWidth(label) > 178) {
+        --end;
+        while (end > label && (static_cast<unsigned char>(*end) & 0xC0) == 0x80) --end;
+        *end = '\0';
+    }
     d.drawString(label, x + 25, y + 1);
 
     char percent[12];
@@ -115,7 +120,7 @@ void drawStudyMenuScreen(lgfx::LovyanGFX& d, const StudyMenuView& view) {
     ui::drawList(d, window, drawStudyRow, &view, style);
 
     if (view.note[0]) {
-        d.setTextFont(0);
+        d.setFont(ui::latinGlcdFont());
         d.setTextColor(ui::kWarn, ui::kBg);
         d.drawString(view.note, 8, 112);
     }
@@ -133,7 +138,7 @@ void drawCriticalListScreen(lgfx::LovyanGFX& d, kk::GlyphPack& fontPack,
 
     const int total = static_cast<int>(view.rows.size());
     if (total == 0) {
-        d.setTextFont(1);
+        d.setFont(ui::latinGlcdFont());
         d.setTextColor(ui::kFaint, ui::kBg);
         if (view.unavailable) {
             char line[40];
@@ -148,7 +153,7 @@ void drawCriticalListScreen(lgfx::LovyanGFX& d, kk::GlyphPack& fontPack,
     }
     char count[16];
     snprintf(count, sizeof count, "%d", total);
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextDatum(lgfx::top_right);
     d.setTextColor(ui::kFaint, ui::kBg);
     d.drawString(count, 232, 5);

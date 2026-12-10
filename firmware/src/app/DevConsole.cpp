@@ -168,7 +168,7 @@ void seedDevCache() {
     snapshot.meta.savedAt = stamp;
     snapshot.meta.accountKey = currentAccountKey();
     snapshot.summary.reviews.push_back(
-        kk::SummaryBucket{stamp - 60, 6, {1, 2, 3, 4, 5, 6}});
+        kk::SummaryBucket{stamp - 60, 8, {1, 2, 3, 4, 5, 6, 7, 8}});
     snapshot.user.username = "dev";
     snapshot.user.level = 3;
     snapshot.user.subscriptionActive = true;
@@ -197,6 +197,8 @@ void seedDevCache() {
     addAssignment(1004, 4, kk::SubjectType::Kanji);
     addAssignment(1005, 5, kk::SubjectType::Vocabulary);
     addAssignment(1006, 6, kk::SubjectType::Vocabulary);
+    addAssignment(1007, 7, kk::SubjectType::Vocabulary);
+    addAssignment(1008, 8, kk::SubjectType::Vocabulary);
 
     kk::SubjectCache subjects;
     subjects.meta = snapshot.meta;
@@ -207,6 +209,7 @@ void seedDevCache() {
     radical.meanings = {{"ground", true, true}};
     subjects.subjects.push_back(radical);
     kk::Subject kanji;
+    kk::SubjectDetail kanjiDetail;
     kanji.id = 2;
     kanji.type = kk::SubjectType::Kanji;
     kanji.level = 1;
@@ -214,29 +217,32 @@ void seedDevCache() {
     kanji.meanings = {{"day", true, true}};
     kanji.readings = {{"にち", true, true, kk::ReadingType::Onyomi}};
     kanji.meaningSynonyms = {"sun"};
-    kanji.meaningMnemonic = "A window with the sun in it.";
-    kanji.readingMnemonic = "Nichi sounds like a sunny day.";
+    kanjiDetail.meaningMnemonic = "A window with the sun in it.";
+    kanjiDetail.readingMnemonic = "Nichi sounds like a sunny day.";
     kanji.meaningHint = "Think of daylight.";
     kanji.readingHint = "The sun is nichi.";
     kanji.meaningNote = "Remember the sun.";
     kanji.readingNote = "Nichi, not ni.";
     kanji.componentSubjectIds = {1};
-    kanji.visuallySimilarSubjectIds = {3};
-    kanji.amalgamationSubjectIds = {3};
+    kanjiDetail.visuallySimilarSubjectIds = {3};
+    kanjiDetail.amalgamationSubjectIds = {3};
+    kanji.detail = std::make_shared<const kk::SubjectDetail>(std::move(kanjiDetail));
     subjects.subjects.push_back(kanji);
     kk::Subject vocabulary;
+    kk::SubjectDetail vocabularyDetail;
     vocabulary.id = 3;
     vocabulary.type = kk::SubjectType::Vocabulary;
     vocabulary.level = 1;
     vocabulary.characters = "日本";
     vocabulary.meanings = {{"Japan", true, true}};
     vocabulary.readings = {{"にほん", true, true, kk::ReadingType::Kunyomi}};
-    vocabulary.meaningMnemonic = "The sun's origin is Japan.";
-    vocabulary.readingMnemonic = "Nihon is Japan.";
-    vocabulary.partsOfSpeech = {"noun"};
-    vocabulary.contextSentences = {{"これは日本です。", "This is Japan."}};
+    vocabularyDetail.meaningMnemonic = "The sun's origin is Japan.";
+    vocabularyDetail.readingMnemonic = "Nihon is Japan.";
+    vocabularyDetail.partsOfSpeech = {"noun"};
+    vocabularyDetail.contextSentences = {{"これは日本です。", "This is Japan."}};
     vocabulary.componentSubjectIds = {2};
-    vocabulary.visuallySimilarSubjectIds = {2};
+    vocabularyDetail.visuallySimilarSubjectIds = {2};
+    vocabulary.detail = std::make_shared<const kk::SubjectDetail>(std::move(vocabularyDetail));
     subjects.subjects.push_back(vocabulary);
 
     // Answer-checker seeds: a kanji with two accepted on'yomi and one rejected
@@ -269,6 +275,27 @@ void seedDevCache() {
     photograph.meanings = {{"photograph", true, true}};
     photograph.readings = {{"しゃしん", true, true, kk::ReadingType::Kunyomi}};
     subjects.subjects.push_back(photograph);
+    // Latin-1 synonym checks (accents draw with the GLCD font and are ignored
+    // in answers, so "razon" and "cancion" are typed without the accent). The
+    // Spanish synonyms are study-material synonyms, merged into meaningSynonyms.
+    kk::Subject reason;
+    reason.id = 7;
+    reason.type = kk::SubjectType::Vocabulary;
+    reason.level = 1;
+    reason.characters = "理由";
+    reason.meanings = {{"reason", true, true}};
+    reason.readings = {{"りゆう", true, true, kk::ReadingType::Kunyomi}};
+    reason.meaningSynonyms = {"razón"};
+    subjects.subjects.push_back(reason);
+    kk::Subject song;
+    song.id = 8;
+    song.type = kk::SubjectType::Vocabulary;
+    song.level = 1;
+    song.characters = "歌";
+    song.meanings = {{"song", true, true}};
+    song.readings = {{"うた", true, true, kk::ReadingType::Kunyomi}};
+    song.meaningSynonyms = {"canción"};
+    subjects.subjects.push_back(song);
 
     auto stats = [](kk::Subject& s, uint32_t meaningCorrect, uint32_t meaningIncorrect,
                     uint32_t readingCorrect, uint32_t readingIncorrect,
@@ -284,6 +311,9 @@ void seedDevCache() {
     stats(subjects.subjects[1], 10, 2, 8, 1, 86);
     stats(subjects.subjects[2], 9, 1, 7, 1, 89);
 
+    // The subject cache refuses a subject without its detail record (MEM-22).
+    for (kk::Subject& s : subjects.subjects)
+        if (!s.detail) s.detail = std::make_shared<const kk::SubjectDetail>();
     const bool snapshotOk = kk::cacheSaveSnapshot(snapshot);
     const bool subjectsOk = state().storage.gSdOk && kk::cacheSaveSubjects(SD, subjects);
     Serial.printf("[cache] dev seed snapshot=%d subjects=%d\n", snapshotOk ? 1 : 0,
@@ -311,7 +341,9 @@ void seedDevLesson() {
     radical.type = kk::SubjectType::Radical;
     radical.level = 1;
     radical.meanings = {{"ground", true, true}};
-    radical.meaningMnemonic = "The ground under your feet.";
+    kk::SubjectDetail radicalDetail;
+    radicalDetail.meaningMnemonic = "The ground under your feet.";
+    radical.detail = std::make_shared<const kk::SubjectDetail>(std::move(radicalDetail));
     radical.meaningHint = "A flat line.";
     state().lesson.gLessonBatch.subjects.push_back(radical);
     state().lesson.gLessonBatch.ok = true;

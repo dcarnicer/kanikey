@@ -165,7 +165,8 @@ bool decodeStrings(Reader& r, std::vector<std::string>* out) {
 }  // namespace
 
 bool subjectEncodePayload(const Subject& s, std::vector<uint8_t>* out) {
-    if (!out) return false;
+    if (!out || !s.detail) return false;
+    const SubjectDetail& d = *s.detail;
     Writer w;
     w.u32(s.id);
     w.u8(static_cast<uint8_t>(s.type));
@@ -188,24 +189,24 @@ bool subjectEncodePayload(const Subject& s, std::vector<uint8_t>* out) {
     w.u16(static_cast<uint16_t>(s.componentSubjectIds.size()));
     for (uint32_t id : s.componentSubjectIds) w.u32(id);
 
-    if (s.visuallySimilarSubjectIds.size() > kMaxList ||
-        s.amalgamationSubjectIds.size() > kMaxList)
+    if (d.visuallySimilarSubjectIds.size() > kMaxList ||
+        d.amalgamationSubjectIds.size() > kMaxList)
         return false;
-    w.u16(static_cast<uint16_t>(s.visuallySimilarSubjectIds.size()));
-    for (uint32_t id : s.visuallySimilarSubjectIds) w.u32(id);
-    w.u16(static_cast<uint16_t>(s.amalgamationSubjectIds.size()));
-    for (uint32_t id : s.amalgamationSubjectIds) w.u32(id);
+    w.u16(static_cast<uint16_t>(d.visuallySimilarSubjectIds.size()));
+    for (uint32_t id : d.visuallySimilarSubjectIds) w.u32(id);
+    w.u16(static_cast<uint16_t>(d.amalgamationSubjectIds.size()));
+    for (uint32_t id : d.amalgamationSubjectIds) w.u32(id);
 
-    w.str(s.meaningMnemonic);
-    w.str(s.readingMnemonic);
+    w.str(d.meaningMnemonic);
+    w.str(d.readingMnemonic);
     w.str(s.meaningHint);
     w.str(s.readingHint);
     w.str(s.meaningNote);
     w.str(s.readingNote);
-    encodeStrings(w, s.partsOfSpeech);
-    if (s.contextSentences.size() > kMaxContextSentences) return false;
-    w.u16(static_cast<uint16_t>(s.contextSentences.size()));
-    for (const ContextSentence& sentence : s.contextSentences) {
+    encodeStrings(w, d.partsOfSpeech);
+    if (d.contextSentences.size() > kMaxContextSentences) return false;
+    w.u16(static_cast<uint16_t>(d.contextSentences.size()));
+    for (const ContextSentence& sentence : d.contextSentences) {
         w.str(sentence.ja);
         w.str(sentence.en);
     }
@@ -230,6 +231,7 @@ bool subjectDecodePayload(const uint8_t* data, size_t size, Subject* out) {
     if (!data || !out) return false;
     Reader r(data, size);
     Subject s;
+    SubjectDetail d;
     uint8_t type = 0;
     if (!r.u32(&s.id) || !r.u8(&type) || !r.u8(&s.level)) return false;
     if (type > static_cast<uint8_t>(SubjectType::KanaVocabulary)) return false;
@@ -269,33 +271,33 @@ bool subjectDecodePayload(const uint8_t* data, size_t size, Subject* out) {
 
     uint16_t similar = 0;
     if (!r.u16(&similar) || similar > kMaxList) return false;
-    s.visuallySimilarSubjectIds.reserve(similar);
+    d.visuallySimilarSubjectIds.reserve(similar);
     for (uint16_t i = 0; i < similar; ++i) {
         uint32_t id = 0;
         if (!r.u32(&id)) return false;
-        s.visuallySimilarSubjectIds.push_back(id);
+        d.visuallySimilarSubjectIds.push_back(id);
     }
     uint16_t amalgamations = 0;
     if (!r.u16(&amalgamations) || amalgamations > kMaxList) return false;
-    s.amalgamationSubjectIds.reserve(amalgamations);
+    d.amalgamationSubjectIds.reserve(amalgamations);
     for (uint16_t i = 0; i < amalgamations; ++i) {
         uint32_t id = 0;
         if (!r.u32(&id)) return false;
-        s.amalgamationSubjectIds.push_back(id);
+        d.amalgamationSubjectIds.push_back(id);
     }
 
-    if (!r.str(&s.meaningMnemonic) || !r.str(&s.readingMnemonic) ||
+    if (!r.str(&d.meaningMnemonic) || !r.str(&d.readingMnemonic) ||
         !r.str(&s.meaningHint) || !r.str(&s.readingHint) || !r.str(&s.meaningNote) ||
         !r.str(&s.readingNote))
         return false;
-    if (!decodeStrings(r, &s.partsOfSpeech)) return false;
+    if (!decodeStrings(r, &d.partsOfSpeech)) return false;
     uint16_t contextCount = 0;
     if (!r.u16(&contextCount) || contextCount > kMaxContextSentences) return false;
-    s.contextSentences.reserve(contextCount);
+    d.contextSentences.reserve(contextCount);
     for (uint16_t i = 0; i < contextCount; ++i) {
         ContextSentence sentence;
         if (!r.str(&sentence.ja) || !r.str(&sentence.en)) return false;
-        s.contextSentences.push_back(std::move(sentence));
+        d.contextSentences.push_back(std::move(sentence));
     }
     uint8_t hasStats = 0;
     if (!r.u32(&s.meaningCorrect) || !r.u32(&s.meaningIncorrect) ||
@@ -307,7 +309,71 @@ bool subjectDecodePayload(const uint8_t* data, size_t size, Subject* out) {
     s.hasReviewStats = hasStats != 0;
     if (!r.str(&s.audioUrl[0]) || !r.str(&s.audioUrl[1])) return false;
     if (!r.done()) return false;
+    s.detail = std::make_shared<const SubjectDetail>(std::move(d));
     *out = std::move(s);
+    return true;
+}
+
+// MEM-22: the detail record the subject cache (KKCS v15) stores per subject.
+// Fields: similar ids, amalgamation ids, meaning and reading mnemonic, parts of
+// speech, context sentences. Self-contained, so it can be read without the
+// subject it belongs to.
+bool subjectDetailEncode(const SubjectDetail& d, std::vector<uint8_t>* out) {
+    if (!out) return false;
+    Writer w;
+    if (d.visuallySimilarSubjectIds.size() > kMaxList ||
+        d.amalgamationSubjectIds.size() > kMaxList)
+        return false;
+    w.u16(static_cast<uint16_t>(d.visuallySimilarSubjectIds.size()));
+    for (uint32_t id : d.visuallySimilarSubjectIds) w.u32(id);
+    w.u16(static_cast<uint16_t>(d.amalgamationSubjectIds.size()));
+    for (uint32_t id : d.amalgamationSubjectIds) w.u32(id);
+    w.str(d.meaningMnemonic);
+    w.str(d.readingMnemonic);
+    encodeStrings(w, d.partsOfSpeech);
+    if (d.contextSentences.size() > kMaxContextSentences) return false;
+    w.u16(static_cast<uint16_t>(d.contextSentences.size()));
+    for (const ContextSentence& sentence : d.contextSentences) {
+        w.str(sentence.ja);
+        w.str(sentence.en);
+    }
+    if (!w.ok()) return false;
+    *out = std::move(w.bytes());
+    return true;
+}
+
+bool subjectDetailDecode(const uint8_t* data, size_t size, SubjectDetail* out) {
+    if (!data || !out) return false;
+    Reader r(data, size);
+    SubjectDetail d;
+    uint16_t similar = 0;
+    if (!r.u16(&similar) || similar > kMaxList) return false;
+    d.visuallySimilarSubjectIds.reserve(similar);
+    for (uint16_t i = 0; i < similar; ++i) {
+        uint32_t id = 0;
+        if (!r.u32(&id)) return false;
+        d.visuallySimilarSubjectIds.push_back(id);
+    }
+    uint16_t amalgamations = 0;
+    if (!r.u16(&amalgamations) || amalgamations > kMaxList) return false;
+    d.amalgamationSubjectIds.reserve(amalgamations);
+    for (uint16_t i = 0; i < amalgamations; ++i) {
+        uint32_t id = 0;
+        if (!r.u32(&id)) return false;
+        d.amalgamationSubjectIds.push_back(id);
+    }
+    if (!r.str(&d.meaningMnemonic) || !r.str(&d.readingMnemonic)) return false;
+    if (!decodeStrings(r, &d.partsOfSpeech)) return false;
+    uint16_t contextCount = 0;
+    if (!r.u16(&contextCount) || contextCount > kMaxContextSentences) return false;
+    d.contextSentences.reserve(contextCount);
+    for (uint16_t i = 0; i < contextCount; ++i) {
+        ContextSentence sentence;
+        if (!r.str(&sentence.ja) || !r.str(&sentence.en)) return false;
+        d.contextSentences.push_back(std::move(sentence));
+    }
+    if (!r.done()) return false;
+    *out = std::move(d);
     return true;
 }
 

@@ -1831,3 +1831,125 @@ after the first handshake went from 34,804 to 53,236 B. Details in
 "HTTPS for Get decks: embedded root CAs", that this file does not contain. The
 steps are the ones above; the header now points here.
 
+## 2026-11-23 — Latin-1 text: CP437 glyphs on screen, accents ignored in answers
+
+**Decision:** the 6x8 UI font is a subclass of M5GFX's Font0
+(`ui/LatinGlcdFont`). It maps each code point through `wk::glcdGlyphFor()`
+before drawing, so the Latin-1 letters that CP437 has draw with their accents
+(á é í ó ú ñ ü ç ¿ ¡ and others). Accented capitals that CP437 lacks (Á Í Ó Ú)
+draw as the plain letter. `applyFont()` and every former
+`setTextFont(0)`/`setTextFont(1)` use it. `normalizeMeaning()` folds Latin-1
+letters to ASCII (`wk::latinFoldLower`) and drops ¿ ¡ « » and the typographic
+quotes, so `razon` matches a synonym `razón`.
+
+**Why:** the owner keeps Spanish meaning synonyms on WaniKani. LovyanGFX
+decodes UTF-8 and passes the code point straight to the GLCD font as an index
+into its CP437 table, so `ó` (U+00F3) drew the CP437 glyph at 0xF3+1. The
+Cardputer keyboard has no accent keys, so an accented synonym could never be
+typed exactly.
+
+**Rules:** the GLCD base adds 1 to a code from 176 up (the classic Adafruit
+shift, `cp437` off), so the map passes those one lower; the native tests pin
+it. Text is shortened by whole code points (`ui::trimBackToWidth`), never by
+bytes: a cut UTF-8 sequence would carry into the next string through the
+display's decoder. Font2 and Font4 draw only fixed English strings and numbers
+and are unchanged.
+
+---
+
+## 2026-12-11 — MEM-32: the Wi-Fi link follows use, not the session
+
+**Decision:** before this change the link stayed up from the first sync until
+the board's light sleep switched it off. Now it stays up only while something
+uses it and goes off after an idle timeout counted from the last network use
+(a join, any WaniKani request, a clip download): 60 s on Home, 30 s on a review
+or lesson screen (`kWifiIdleOffHomeMs`, `kWifiIdleOffReviewMs` in
+`wk/WifiPolicy.h`; constants, not settings). It never goes off while a sync job,
+a WkClient keep-alive session, an audio burst, the review send loop, an OTA
+step, the setup portal or the Wi-Fi setup screens, or the asset server is
+active. Before every off (idle, light sleep, deep sleep) the WkClient session
+check passes and both shared clients are closed (`wkResetClients()`), so no TLS
+context holds heap across `WIFI_OFF`. Any request while the link is down calls a
+hook that rejoins first (`wkSetLinkHook`); the lesson start, review start,
+practice and critical-list fetches call `wifiEnsure()`, and the journal's
+`offline` flag uses `wifiReachable()`, so an idle-off is not recorded as
+"answered offline".
+
+**Why not "keep it up for the whole review":** on the 2026-12-10 device runs the
+STA link costs ~51 KB of free heap (188,420 to 137,504 at `wifi begin`). Those
+runs kept the link up after the sync (nothing turned it off then), and a review
+question had 86-92 KB free with a 32-39 KB largest block, a clip 46-51 KB free.
+So a review fits with the link up, but the radio keeps ~51 KB and its power
+draw for the whole session while it is used only for the sends. Dropping it
+when idle gives that heap back to the clip and the batch, and saves battery.
+A rejoin costs about 3.5 s (join ~2.3 s, TLS
+~1.2 s), paid once per burst of use, so the timeouts only need to bridge the
+gaps inside one burst: a sync, its clip drain and the next action on Home
+(60 s), and the send loop of a review (30 s; the Immediately policy sends every
+answer, which keeps the link up by itself, the At end and Every 5 policies let
+it drop between sends and rejoin once for each send). Home gets the longer
+value because there is heap to spare there and the follow-up is a human action.
+
+**Fast rejoin:** the channel and BSSID of the last successful join are kept in
+RTC memory (`RTC_DATA_ATTR`, 16 B, so a reminder wake benefits too, a power-on
+clears it) together with a CRC of the SSID. The next join passes them to
+`WiFi.begin()`, which skips the scan; it gets up to 6 s (a third of the join
+budget at most). On failure the hint is dropped (`[wifi] fast rejoin ch N
+failed`) and the old two-attempt scan join runs; a scan success stores a new
+hint. A hint for another SSID, channel 0 or above 14, or an all-zero/all-FF
+BSSID is never used. The password is not stored.
+
+**Unchanged:** reminders, the setup portal and deep sleep behave as before;
+the board's light sleep still switches the radio off itself, now after the
+policy closed the clients.
+
+**Log lines:** `[wifi] idle off after N s`, `[wifi] off before light sleep` /
+`off before deep sleep`, `[wifi] rejoin after idle off`,
+`[wifi] fast rejoin ch X ok|failed (N ms)`, `[wifi] connected in N ms (fast)`.
+Spec row: `docs/spec/12-memory.md`, MEM-32.
+
+## 2026-12-11 — MEM-22: detail-only fields off the resident `Subject`
+
+**Context.** A review question with a 20-subject batch loaded from the card
+left 86–92 KB free but a largest block of only 32–39 KB (about 30 KB less with
+Wi-Fi up), short of the `docs/spec/12-memory.md` §4 target, so the order's
+MEM-22 step went ahead. A reviewed subject carried its mnemonics, context
+sentences, parts of speech and related ids (~100 small blocks per batch) although
+only the Tab card and the lesson card read them.
+
+**Decision.**
+- `Subject` loses `meaningMnemonic`, `readingMnemonic`, `partsOfSpeech`,
+  `contextSentences`, `visuallySimilarSubjectIds` and `amalgamationSubjectIds`.
+  They are a `SubjectDetail` behind `Subject::detail` (`shared_ptr<const>`, null
+  when not resident). `sizeof(Subject)` 384 → 296 B on the device.
+- The hints and study-material notes stay resident: the feedback line shows
+  them on every wrong answer, and a card read there would add latency to the
+  question frame. Component ids stay (the Tab components page and lessons use
+  them).
+- `subjects.bin` is KKCS v15: a detail section with an offset table at the end
+  of the payload (`docs/api-sync.md` §7.2). The old inline layout (v14) is not
+  read; the batch is fetched again, as for every earlier KKCS bump. The reader
+  that serves one subject checks the header, the account key and the record's
+  own CRC, not the whole-file CRC.
+- Parsers always attach a detail. A fresh batch keeps it until
+  `saveSubjectCache()` has written the file, then drops it; a batch loaded from
+  the card never has it. `subjectDetailFor()` resolves it for the Tab card
+  (batch file, then catalog, then a one-subject fetch with Wi-Fi up) and keeps
+  one for the open card; `releaseSubjectDetail()` frees it on close and when the
+  review ends. A save of a batch with no resident detail is skipped (the file is
+  unchanged); a mixed batch takes the missing records from the old file first,
+  and the writer refuses a subject without a record, so nothing is saved with
+  empty mnemonics.
+- Lessons, practice and the critical list read or fetch whole subjects (the
+  catalog payload is unchanged, KKSB v2) and keep their detail resident.
+
+**Rejected.** Moving the hints too (about 40 B + 2 strings more per subject): a
+wrong answer would read the card inside the feedback frame. A catalog-only
+design (no offset table): the batch file would need one open per subject and
+the catalog is not written for review batches.
+
+**Risk / check.** High: every reader of the six fields changed (Tab card,
+related page count, lesson pages, dev seed). Native tests cover the table
+layout, the version gate, the record CRC, the on-demand read equal to a full
+parse and the writer refusing a subject without detail. The heap gain and the
+card/offline paths need the device run in `docs/spec/12-memory.md` (MEM-22).

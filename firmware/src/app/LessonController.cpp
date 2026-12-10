@@ -15,6 +15,7 @@
 #include "app/AboutScreen.h"
 #include "app/App.h"
 #include "app/AppState.h"
+#include "app/WifiPolicyController.h"
 #include "app/AppUi.h"
 #include "app/AudioController.h"
 #include "app/BootScreen.h"
@@ -86,6 +87,7 @@
 #include "wk/WorkloadGuard.h"
 #include "ui/ListView.h"
 #include "ui/Theme.h"
+#include "ui/UiFont.h"
 
 namespace kk::app {
 namespace {
@@ -145,7 +147,7 @@ const kk::Subject* lessonCardSubject() { return currentLessonSubject(); }
 namespace {
 
 std::vector<std::string> wrapLines(lgfx::LovyanGFX& d, const std::string& text, int width) {
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextSize(1);
     std::vector<std::string> lines;
     std::string cur;
@@ -350,7 +352,7 @@ void runLessonStart() {
     LessonState& l = state().lesson;
     if (l.gLessonStartPlan.empty()) return;
 
-    bool canStart = kk::DevWifi::connected();
+    bool canStart = wifiEnsure();
 #ifdef KANIKEY_DEV
     if (l.gDevLessonStartCode >= 0) canStart = true;
 #endif
@@ -509,7 +511,11 @@ void showLesson() {
     // with the same title. The browser owns the page count so Left/Enter ask
     // the same number the card draws.
     std::vector<LessonPageView> pages;
-    for (const kk::LessonPageText& topic : kk::buildLessonPages(*s, components)) {
+    // MEM-22: a lesson batch is fetched whole, so its detail is resident; the
+    // lookup also covers a subject that arrived without it.
+    const std::shared_ptr<const kk::SubjectDetail> detail = subjectDetailFor(*s);
+    const std::vector<kk::LessonPageText> topics = kk::buildLessonPages(*s, *detail, components);
+    for (const kk::LessonPageText& topic : topics) {
         const std::vector<std::string> lines = wrapLines(d, topic.body, 232);
         for (size_t start = 0; start < lines.size(); start += 3) {
             LessonPageView page;

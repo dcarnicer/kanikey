@@ -22,7 +22,7 @@ void drawForecast(lgfx::LovyanGFX& d, const StatsView& view) {
     constexpr int kMaxHeight = 70;
     d.drawFastHLine(kLeft, kBaseY, 224, ui::kLine);
     if (view.forecast.empty()) {
-        d.setTextFont(1);
+        d.setFont(ui::latinGlcdFont());
         d.setTextColor(ui::kFaint, ui::kBg);
         d.drawString("No reviews in the next 24 h", 8, 58);
         return;
@@ -36,7 +36,7 @@ void drawForecast(lgfx::LovyanGFX& d, const StatsView& view) {
         d.fillRect(kLeft + static_cast<int>(i) * kStep, kBaseY - height, kBarWidth, height,
                    i == 0 ? ui::kBrand : ui::kAccentHi);
     }
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kFaint, ui::kBg);
     for (int i = 0; i < 4; ++i)
         d.drawString(view.labels[i], kLeft + i * 6 * kStep, kBaseY + 3);
@@ -58,7 +58,7 @@ void drawSrs(lgfx::LovyanGFX& d, const StatsView& view) {
     const uint32_t total = view.srs.total();
     for (int i = 0; i < 5; ++i) {
         const int y = 38 + i * 15;
-        d.setTextFont(0);
+        d.setFont(ui::latinGlcdFont());
         d.setTextColor(ui::kDim, ui::kBg);
         d.drawString(names[i], 8, y);
         d.setTextDatum(lgfx::top_right);
@@ -81,7 +81,7 @@ void drawHistory(lgfx::LovyanGFX& d, const StatsView& view) {
     d.drawString("On this device", 8, 27);
 
     if (!view.history.any) {
-        d.setTextFont(0);
+        d.setFont(ui::latinGlcdFont());
         d.setTextColor(ui::kDim, ui::kBg);
         d.drawString("No reviews on this device yet", 8, 52);
         d.setTextColor(ui::kFaint, ui::kBg);
@@ -111,16 +111,16 @@ void drawHistory(lgfx::LovyanGFX& d, const StatsView& view) {
     char label[12];
     for (size_t i = 0; i < kk::kHistoryDays; ++i) {
         const int center = kLeft + static_cast<int>(i) * kStep + kBarWidth / 2;
-        d.setTextFont(0);
+        d.setFont(ui::latinGlcdFont());
         d.setTextColor(ui::kFaint, ui::kBg);
         d.drawString(view.history.labels[i], center, kBaseY + 6);
-        d.setTextFont(0);
+        d.setFont(ui::latinGlcdFont());
         d.setTextColor(ui::kDim, ui::kBg);
         snprintf(label, sizeof label, "%u", static_cast<unsigned>(view.history.counts[i]));
         d.drawString(label, center, kBaseY + 14);
     }
     d.setTextDatum(lgfx::top_left);
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kFaint, ui::kBg);
     char summary[48];
     if (view.history.hasToday)
@@ -150,11 +150,11 @@ void drawLevel(lgfx::LovyanGFX& d, const StatsView& view) {
     snprintf(level, sizeof level, "Level %d", view.level.level);
     d.drawString(level, 8, 36);
 
-    d.setTextFont(1);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kDim, ui::kBg);
     if (view.level.days[0]) d.drawString(view.level.days, 8, 58);
 
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kText, ui::kBg);
     if (view.level.kanjiTotal) {
         char kanji[48];
@@ -194,7 +194,7 @@ void drawStatsScreen(lgfx::LovyanGFX& d, const StatsView& view) {
     char page[16];
     snprintf(page, sizeof page, "%u/%u", static_cast<unsigned>(view.page + 1),
              static_cast<unsigned>(view.pages));
-    d.setTextFont(0);
+    d.setFont(ui::latinGlcdFont());
     d.setTextDatum(lgfx::top_right);
     d.setTextColor(ui::kFaint, ui::kBg);
     d.drawString(page, 232, 5);

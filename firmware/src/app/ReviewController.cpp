@@ -13,6 +13,7 @@
 #include "app/AboutScreen.h"
 #include "app/App.h"
 #include "app/AppState.h"
+#include "app/WifiPolicyController.h"
 #include "app/AppUi.h"
 #include "app/AudioController.h"
 #include "app/BootScreen.h"
@@ -233,7 +234,8 @@ kk::PendingRomaji readingInputParts() {
 }
 
 bool hasRelatedSubjects(const kk::Subject& s) {
-    return !s.visuallySimilarSubjectIds.empty() || !s.amalgamationSubjectIds.empty();
+    const std::shared_ptr<const kk::SubjectDetail> detail = subjectDetailFor(s);
+    return !detail->visuallySimilarSubjectIds.empty() || !detail->amalgamationSubjectIds.empty();
 }
 
 int detailPageKind(int index, const kk::Subject& s) {
@@ -386,6 +388,62 @@ const kk::Subject* subjectById(uint32_t id) {
     return nullptr;
 }
 
+namespace {
+// The one detail kept for the open card (MEM-22): the Tab card draws several
+// pages of the same subject, and each redraw asks again.
+std::shared_ptr<const kk::SubjectDetail> gDetail;
+uint32_t gDetailId = 0;
+}  // namespace
+
+void releaseSubjectDetail() {
+    gDetail.reset();
+    gDetailId = 0;
+}
+
+std::shared_ptr<const kk::SubjectDetail> subjectDetailFor(const kk::Subject& s) {
+    if (s.detail) return s.detail;
+    if (gDetail && gDetailId == s.id) return gDetail;
+    kk::SubjectDetail loaded;
+    const char* from = nullptr;
+    const uint32_t before = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    if (state().storage.gSdOk) {
+        if (kk::cacheLoadSubjectDetail(SD, currentAccountKey(), s.id, &loaded)) {
+            from = "batch file";
+        } else if (kk::catalogOpen(SD, currentAccountKey())) {
+            kk::Subject full;
+            if (kk::catalogLoad(SD, s.id, &full) && full.detail) {
+                loaded = *full.detail;
+                from = "catalog";
+            }
+        }
+    }
+    // MEM-32: use the link only if it is up. No wifiEnsure() here: a rejoin takes
+    // ~3.5 s and would block the card just to show a detail page, which falls
+    // back to the card copy instead. The fetch itself still counts as network use.
+    if (!from && kk::DevToken::has() && kk::DevWifi::connected()) {
+        const std::vector<kk::Subject> fetched =
+            kk::fetchSubjectsByIds(kk::DevToken::load(), std::vector<uint32_t>{s.id}, 1);
+        if (!fetched.empty() && fetched.front().detail) {
+            loaded = *fetched.front().detail;
+            from = "network";
+            if (state().storage.gSdOk && kk::catalogOpen(SD, currentAccountKey()))
+                kk::catalogStore(SD, fetched.front().id, fetched.front());
+        }
+    }
+    if (!from) {
+        Serial.printf("[detail] subject %u: no copy\n", static_cast<unsigned>(s.id));
+        // Not kept: the next ask tries the sources again.
+        return std::shared_ptr<const kk::SubjectDetail>(&kk::SubjectDetail::empty(),
+                                                        [](const kk::SubjectDetail*) {});
+    }
+    gDetail = std::make_shared<const kk::SubjectDetail>(std::move(loaded));
+    gDetailId = s.id;
+    Serial.printf("[detail] subject %u from %s, heap %u -> %u free\n",
+                  static_cast<unsigned>(s.id), from, static_cast<unsigned>(before),
+                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
+    return gDetail;
+}
+
 // One component row of the Tab card (MEM-20): the full subject when this session
 // holds one, else the batch's compact record. An id in neither adds no row, so
 // the card shows the same rows as before the records existed.
@@ -503,10 +561,13 @@ void showReviewDetail() {
     view.pages = state().review.detailPages;
     view.kind = detailPageKind(state().review.detailPage, *s);
     view.audio = audioHintFor(*s);
+    view.detail = subjectDetailFor(*s);
     view.components.reserve(s->componentSubjectIds.size());
     for (uint32_t id : s->componentSubjectIds) addComponentRow(id, &view.components);
-    for (uint32_t id : s->visuallySimilarSubjectIds) view.similar.push_back(subjectById(id));
-    for (uint32_t id : s->amalgamationSubjectIds) view.amalgamations.push_back(subjectById(id));
+    for (uint32_t id : view.detail->visuallySimilarSubjectIds)
+        view.similar.push_back(subjectById(id));
+    for (uint32_t id : view.detail->amalgamationSubjectIds)
+        view.amalgamations.push_back(subjectById(id));
 
     auto& d = target();
     d.startWrite();
@@ -533,6 +594,7 @@ void reviewDetailKey(const KeyEvent& e) {
     audioStop();
     if (e.key == Key::Esc || e.key == Key::Tab) {
         state().review.detail = false;
+        releaseSubjectDetail();
         if (state().review.detailFromCritical) {
             state().review.detailFromCritical = false;
             state().review.detailSubjectId = 0;
@@ -816,6 +878,7 @@ void releaseSessionHeap() {
 void endReview(bool send) {
     flushPendingReviewWrites();
     audioStop();
+    releaseSubjectDetail();
     // The summary's own loop already ran; do not retry what Esc left pending
     // when Enter/Esc closes the session. Pause/End submits the session tail
     // unless the caller (SPEED-06 sleep) asks to send nothing.
@@ -916,7 +979,7 @@ void startReview() {
     // the assignments left in a previous batch. When online, fetch it before
     // loading the cached subjects; only a failed fetch falls back to the cache.
     const bool explicitOrder = reviewOrderStrategy() != kk::ReviewOrderStrategy::Account;
-    const bool online = kk::DevWifi::connected();
+    const bool online = wifiEnsure();
     const bool fetchDue = explicitOrder && online;
     if (!fetchDue && state().cache.gBatch.assignments.empty() && state().cache.gBatchEvicted)
         loadCachedBatch();

@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include "ui/Icons.h"
+#include "ui/Text.h"
 #include "ui/UiFont.h"
 
 namespace kk::app {
@@ -12,10 +13,10 @@ namespace {
 
 void drawLine(lgfx::LovyanGFX& d, std::string text, int y, uint16_t fg,
               uint8_t font = 1) {
-    d.setTextFont(font);
+    d.setFont(ui::uiFont(static_cast<ui::UiFont>(font)));
     d.setTextSize(1);
     d.setTextColor(fg, ui::kBg);
-    while (text.size() > 1 && d.textWidth(text.c_str()) > 228) text.pop_back();
+    ui::trimBackToWidth(d, text, 228);
     d.drawString(text.c_str(), 8, y);
 }
 
@@ -29,7 +30,7 @@ void drawSetupScreen(lgfx::LovyanGFX& d, const SetupView& view) {
     ui::applyFont(d, ui::UiFont::Title);
     d.setTextColor(ui::kBrand, ui::kBg);
     d.drawString("KaniKey", 6, 2);
-    d.setTextFont(1);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(ui::kDim, ui::kBg);
     d.drawString(view.apMode ? "setup" : "setup · Wi-Fi", 7, 22);
 
@@ -38,7 +39,7 @@ void drawSetupScreen(lgfx::LovyanGFX& d, const SetupView& view) {
         snprintf(right, sizeof right, "%d%%", view.batteryPercent);
     else
         snprintf(right, sizeof right, "USB");
-    d.setTextFont(1);
+    d.setFont(ui::latinGlcdFont());
     d.setTextColor(view.batteryPercent >= 0 && view.batteryPercent < 20 ? ui::kWarn
                                                                        : ui::kDim,
                    ui::kBg);

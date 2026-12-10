@@ -54,13 +54,19 @@ std::string mainMeaning(const Subject& subject) {
 
 std::vector<LessonPageText> buildLessonPages(
     const Subject& subject, const std::vector<const Subject*>& components) {
+    return buildLessonPages(subject, subject.detailOrEmpty(), components);
+}
+
+std::vector<LessonPageText> buildLessonPages(
+    const Subject& subject, const SubjectDetail& detail,
+    const std::vector<const Subject*>& components) {
     std::vector<LessonPageText> pages;
 
     LessonPageText meaning;
     meaning.title = "Meaning";
     const std::string meanings = join(meaningTexts(subject), ", ");
     if (!meanings.empty()) appendSentence(&meaning.body, "Meanings: " + meanings);
-    appendSentence(&meaning.body, subject.meaningMnemonic);
+    appendSentence(&meaning.body, detail.meaningMnemonic);
     if (!subject.meaningHint.empty())
         appendSentence(&meaning.body, "Hint: " + subject.meaningHint);
     if (meaning.body.empty()) meaning.body = "No mnemonic cached.";
@@ -71,7 +77,7 @@ std::vector<LessonPageText> buildLessonPages(
         reading.title = "Reading";
         const std::string readings = join(readingTexts(subject), ", ");
         if (!readings.empty()) appendSentence(&reading.body, "Readings: " + readings);
-        appendSentence(&reading.body, subject.readingMnemonic);
+        appendSentence(&reading.body, detail.readingMnemonic);
         if (!subject.readingHint.empty())
             appendSentence(&reading.body, "Reading hint: " + subject.readingHint);
         if (reading.body.empty()) reading.body = "No mnemonic cached.";
@@ -96,9 +102,9 @@ std::vector<LessonPageText> buildLessonPages(
 
     LessonPageText context;
     context.title = "Context";
-    const std::string parts = join(subject.partsOfSpeech, ", ");
+    const std::string parts = join(detail.partsOfSpeech, ", ");
     if (!parts.empty()) appendSentence(&context.body, "Parts of speech: " + parts);
-    for (const ContextSentence& sentence : subject.contextSentences) {
+    for (const ContextSentence& sentence : detail.contextSentences) {
         // The card body uses the ASCII 6x8 font; like the item detail page,
         // show the translation and fall back to the Japanese line.
         const std::string& text = sentence.en.empty() ? sentence.ja : sentence.en;

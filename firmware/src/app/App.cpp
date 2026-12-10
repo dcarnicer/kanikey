@@ -26,6 +26,7 @@
 #include "app/LessonController.h"
 #include "app/OutboxController.h"
 #include "app/PowerController.h"
+#include "app/WifiPolicyController.h"
 #include "app/ReviewController.h"
 #include "app/SettingsController.h"
 #include "app/SetupController.h"
@@ -1214,6 +1215,7 @@ void setup() {
 
     ensureCanvas();
     kk::wkSetRequestHooks(requestBefore, requestAfter);
+    wifiPolicyInit();
     kk::audioPlayerSetHeapLender(lendCanvasForAudio, canvasBackFromAudio);
     firmwareBoot();
 #ifdef KANIKEY_DEV
@@ -1348,6 +1350,7 @@ void loop() {
     const uint32_t now = millis();
     storageProbeTick(now);
     firmwareTick(now);
+    wifiPolicyTick(now);  // MEM-32: idle off
     // AUD-03: one decode/queue step per loop; it never waits for the speaker.
     audioTick();
     if (powerWakeCheck(now)) {

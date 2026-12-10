@@ -47,6 +47,37 @@ private:
     File& file_;
 };
 
+// Random access over an open File for readSubjectDetail().
+class FileRandomSource : public ByteRandomSource {
+public:
+    explicit FileRandomSource(File& file) : file_(file) {}
+    uint32_t size() const override { return static_cast<uint32_t>(file_.size()); }
+    bool readAt(uint32_t offset, uint8_t* out, size_t n) override {
+        if (!file_.seek(offset)) return false;
+        size_t got = 0;
+        while (got < n) {
+            const int r = file_.read(out + got, n - got);
+            if (r <= 0) return false;
+            got += static_cast<size_t>(r);
+        }
+        return true;
+    }
+
+private:
+    File& file_;
+};
+
+bool loadDetailFile(fs::FS& fs, const char* path, uint32_t accountKey, uint32_t subjectId,
+                    SubjectDetail* out) {
+    if (!fs.exists(path)) return false;
+    File f = fs.open(path, "r");
+    if (!f) return false;
+    FileRandomSource source(f);
+    const bool ok = readSubjectDetail(&source, accountKey, subjectId, out);
+    f.close();
+    return ok;
+}
+
 // Writes the encoded snapshot to tmp, then installs it over path with
 // stateReplace. A cut before the install leaves the old snapshot readable; a
 // cut between the renames leaves the new one in tmp (cacheLoadSnapshot reads it
@@ -162,6 +193,12 @@ bool cacheLoadSubjects(fs::FS& sd, SubjectCache* out) {
         return true;
     }
     return false;
+}
+
+bool cacheLoadSubjectDetail(fs::FS& sd, uint32_t accountKey, uint32_t subjectId,
+                            SubjectDetail* out) {
+    return loadDetailFile(sd, kSubjectsPath, accountKey, subjectId, out) ||
+           loadDetailFile(sd, kSubjectsBak, accountKey, subjectId, out);
 }
 
 bool cacheSaveSubjects(fs::FS& sd, const SubjectCache& cache) {
