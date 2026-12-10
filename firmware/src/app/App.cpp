@@ -192,6 +192,8 @@ void homeFocusOpen() {
     state().display.gDirty = true;
 }
 
+bool bootOffersSync();  // defined next to bootState()
+
 void onKeyImpl(const KeyEvent& e) {
     // REV-10 latency: the previous completion's writes run before this key, but
     // only once its feedback frame is on screen. A key that arrives in the same
@@ -451,6 +453,17 @@ void onKeyImpl(const KeyEvent& e) {
         (c == 's' || c == 'S')) {
         startSync();
         return;
+    }
+    // FIX-31: Boot is Home without data (first boot, cleared cache), where `s`
+    // used to do nothing and only Enter retried. Treat `s` as the same retry in
+    // the three states whose prompt is "sync"; the other Boot states ask for
+    // something else first (card, pack, token, Wi-Fi).
+    if (e.down && underBase == Screen::Boot && e.key == Key::Other && !state().sync.gSyncing &&
+        (c == 's' || c == 'S')) {
+        if (bootOffersSync()) {
+            retryBoot();
+            return;
+        }
     }
 
     char line[44];
@@ -774,6 +787,12 @@ BootState bootState() {
         return BootState::ServerError;
     if (!state().session.gHaveSummary) return state().sync.gSyncAttempted ? BootState::Failed : BootState::NotSynced;
     return BootState::Ready;
+}
+
+bool bootOffersSync() {
+    const BootState st = bootState();
+    return st == BootState::NotSynced || st == BootState::Failed ||
+           st == BootState::ServerError;
 }
 
 void drawBoot() {

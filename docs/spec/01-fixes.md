@@ -33,6 +33,7 @@ Every item below was found and reproduced in the 2026-11-01 review of the firmwa
 | FIX-27 | Subject cache save aborts with bad_alloc | P0 | M | none | 0a | done |
 | FIX-28 | SD card and display share one SPI bus mutex | P1 | S | none | 0b | done |
 | FIX-29 | Reading feedback cuts the labels to `Y` and `A` | P2 | S | none | 0a | done (hardware passed 2026-12-11) |
+| FIX-31 | After dev `X`, `s` does nothing on the empty Boot screen | P3 | S | none | 0b | review |
 
 ### FIX-01 — OTA cannot follow GitHub's redirect
 
@@ -937,6 +938,29 @@ flow evicts the batch first, so only the dev command is affected.
 **Acceptance.**
 - [ ] The reading CORRECT frame for 人 shows `You typed` and `Answer` in full.
 - [ ] Native feedback tests pass.
+
+### FIX-31 — After dev `X`, `s` does nothing on the empty Boot screen
+
+- **Priority:** P3
+- **Size:** S
+- **Depends on:** none
+- **Touches:** `firmware/src/app/App.cpp` (Boot `s` key), `firmware/src/app/DevConsole.cpp` `clearDevCache()`
+- **Settings:** none
+
+**Problem / goal.** Found twice on 2026-12-11: after the dev command `X` (`[cache] dev cache cleared`), `s` showed `Sync failed / NET: ... / Check Wi-Fi and token` or nothing, with no `[sync]` line; Enter then synced normally. Cause: `clearDevCache()` drops the summary and, when on Home, moves to `Screen::Boot`. The manual-sync key `s` is only handled on Home, so on Boot it was ignored. `X` also kept the previous `gSyncAttempted` and `gNetLine`, so Boot drew `Sync failed` with the old network line for a cache that was merely emptied. Wi-Fi policy state was not involved.
+
+**Behaviour.** After `X`, Boot reads `Not synced / Cache cleared / Press Enter to sync`. `s` on Boot starts the same retry/sync as Enter when the prompt is a sync prompt (Not synced, Sync failed, WaniKani error). The other Boot states (card, pack, token, Wi-Fi, auth, rate limit) ignore `s`.
+
+**Design.** Dev-only part: `clearDevCache()` resets `gSyncAttempted`, `gSyncIssue` and sets `gNetLine` to `Cache cleared`. Real-user part: a user can reach the same Boot screen (first boot with no cache and a failed first sync), where `s` was dead; `App.cpp` now routes `s` to `retryBoot()` there.
+
+**Tests.** No native test: the decision depends on `bootState()` and `retryBoot()`, which read the global app state and hardware (SD, Wi-Fi, token). Hardware: `X` on Home, then `s`.
+
+**Docs.** This entry.
+
+**Acceptance.**
+- [ ] After `X`, the screen shows `Not synced`, not `Sync failed`.
+- [ ] `s` then logs `[sync]` lines and the sync runs.
+- [ ] `s` on Home still starts a sync; Enter on Boot unchanged.
 
 ---
 
