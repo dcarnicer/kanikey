@@ -33,8 +33,8 @@ Every item below was found and reproduced in the 2026-11-01 review of the firmwa
 | FIX-27 | Subject cache save aborts with bad_alloc | P0 | M | none | 0a | done |
 | FIX-28 | SD card and display share one SPI bus mutex | P1 | S | none | 0b | done |
 | FIX-29 | Reading feedback cuts the labels to `Y` and `A` | P2 | S | none | 0a | done (hardware passed 2026-12-11) |
-| FIX-30 | Station-mode setup portal screen overlaps its last lines | P3 | S | none | 0b | review |
-| FIX-31 | After dev `X`, `s` does nothing on the empty Boot screen | P3 | S | none | 0b | review |
+| FIX-30 | Station-mode setup portal screen overlaps its last lines | P3 | S | none | 0b | done (hardware passed 2026-12-11) |
+| FIX-31 | After dev `X`, `s` does nothing on the empty Boot screen | P3 | S | none | 0b | done (hardware passed 2026-12-11) |
 
 ### FIX-01 — OTA cannot follow GitHub's redirect
 
@@ -959,9 +959,9 @@ flow evicts the batch first, so only the dev command is affected.
 **Docs.** This entry.
 
 **Acceptance.**
-- [ ] Station portal screen shows all rows without overlap, the hint at the bottom edge.
-- [ ] AP portal screen unchanged.
-- [ ] Native tests pass.
+- [x] Station portal screen shows all rows without overlap, the hint at the bottom edge.
+- [ ] AP portal screen unchanged (not re-run; its rows did not move).
+- [x] Native tests pass.
 
 ### FIX-31 — After dev `X`, `s` does nothing on the empty Boot screen
 
@@ -982,9 +982,9 @@ flow evicts the batch first, so only the dev command is affected.
 **Docs.** This entry.
 
 **Acceptance.**
-- [ ] After `X`, the screen shows `Not synced`, not `Sync failed`.
-- [ ] `s` then logs `[sync]` lines and the sync runs.
-- [ ] `s` on Home still starts a sync; Enter on Boot unchanged.
+- [x] After `X`, the screen shows `Not synced`, not `Sync failed`.
+- [x] `s` then logs `[sync]` lines and the sync runs.
+- [x] `s` on Home still starts a sync; Enter on Boot unchanged.
 
 ---
 

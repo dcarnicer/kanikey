@@ -1381,6 +1381,35 @@ boot sync logged `session close after 38 requests`; no new timing taken).
 Volume Low changed, at the owner's request (they were On and Medium); they are
 left that way.
 
+### 2026-12-11 — FIX-30 and FIX-31 (dev image, main `39b2509`)
+
+Image: `cardputer-adv-dev` from main after the FIX-30 and FIX-31 merges, written
+app-only at 0x10000 (NVS untouched). Passive recorder, Wi-Fi saved, real cache.
+
+**FIX-30.** Dev `P` with the saved network opened the station portal
+(`[setup] station portal on "<ssid>" at http://<ip>/`). The screenshot shows
+all nine rows: `Connected`, the SSID, `Open on this network`, the URL,
+`Page code`, `Token stored: validate on the page`, `Enter the token, then press
+Finish.`, `Rad: 498 radicals` and the hint `Enter code on page  Esc: cancel` on
+the bottom row, with no overlap and nothing cut. Esc logged `[setup] portal
+stopped`. The AP portal was not opened (its rows did not move).
+
+**FIX-31.** Dev `X` (`[cache] dev cache cleared`) showed `Not synced` /
+`Cache cleared` / `Press Enter to sync`, not `Sync failed`. `s` on that screen
+logged `[sync] step Wifi -> Time` at once (fast rejoin 1.7 s after the idle
+off) and the sync completed in 8.6 s, back on Home. `s` on Home started another
+sync (complete); a second `X` then Enter on Boot synced as before.
+
+| Fix | Result |
+|---|---|
+| FIX-30 | pass (station portal); AP portal not re-run |
+| FIX-31 | pass: Boot text, `s` on Boot, `s` on Home, Enter on Boot |
+
+**Afterwards.** Main dev image (`39b2509`) on the device, real cache synced
+(level 8, 488 reviews, 115 lessons), `Z 120`, recorder stopped. The MEM-03
+crypto A/B ran on the device just before (results in `docs/decisions.md`, on
+the MEM-03 branch).
+
 ## STO-05 hardware checks (pending)
 
 Host build: review (native tests `run_sto05_tests`, 9 cases). Tick each item
