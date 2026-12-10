@@ -1097,6 +1097,168 @@ real review on the owner's account.
 Shown, sleep 120 s, synthetic cache cleared and the real cache synced again;
 outbox 0. The three images are kept in `/tmp/kk-hw` (not committed).
 
+### 2026-12-11 — round-2 hardware pass (dev image, main)
+
+Cardputer ADV `9c:cc:01:e0:aa:c8`, dev image from main `e4aea64` (firmware
+identical to `15c5299`, `0.2.0`), real cache level 8, 488 reviews, 115
+lessons. Driven over serial with the passive recorder (`K`, `y`, `e`, `p`);
+nobody at the device. Every check that completed items or started lessons
+used the synthetic `C`/`L` cache with `devhost 192.168.1.42 8443` and
+`slow_server.py log`. The server saw 15 `POST /v2/reviews` (assignments
+1001-1006 only) and one `PUT /v2/assignments/2001/start`; no real assignment
+was ever queued (`o` read `0 items` before and after every session). No
+answer was typed on the real cache.
+
+Settings changed and restored: Reviews R6 Typos Strict, R7 Wrong answer
+actions On, R8 Auto-advance 2 s, R9 Details on wrong On, R13 Mark correct as
+wrong On; Lessons L1 Batch size 10, L2 Order Interleave, L4 100, L5 50, L6 5;
+Study Critical below 80%; Sync Full sync every 24 h; Display Dim after 60 s;
+Reminders Volume High. All are back to the owner's values (Typos WaniKani,
+Wrong answer actions Off, Auto-advance Off, Details Off, Mark correct as
+wrong Off; Lessons 5 / WaniKani / Off / Off / Off; Critical 75%; Full sync
+6 h; Dim 30 s; Volume Medium; Batch size 20, Order Account preference, Header
+SRS+accuracy, Submit At session end and Wrap up in pause Shown were never
+touched), each seen on a screenshot.
+
+**REV-13 (sent mistake count).** R13 On, synthetic cache. Radical answered
+right, then `K \b`: `[outbox] queued seq 4 assignment 1001`, `[outbox] seq 4
+withdrawn after write`, `[review] mark wrong`, `[cache] snapshot saved: 3
+assignments, 3 due`. The radical came back later and was answered right; the
+session end sent six requests. The log server printed for the radical
+`POST /v2/reviews body 129 B {"review":{"assignment_id":1001,"incorrect_meaning_answers":1,"incorrect_reading_answers":0,"created_at":"2026-12-10T22:39:09Z"}}`;
+the other five carried `0` and `0`. Summary: `6 REVIEWS 92% 2m`, `1 mistake`,
+`All reviews sent`. R13 back to Off.
+
+**REV-05, REV-04, REV-07, REV-02, REV-06 (R6 Strict, R7 On, R9 On).**
+- **Wrap up (REV-05).** After one radical and the meaning of 写真 were done,
+  Pause → `Wrap up` showed `WRAP UP 2` and `2/3`: the current 日 and 写真
+  (meaning done) were kept; the untouched 日本, 今夜 and the requeued 人 were
+  dropped. A second Wrap up changed nothing (`WRAP UP 2`, `2/3`). Esc on the
+  four-row Pause (Continue) returned to the question. The count fell to
+  `WRAP UP 1` when 写真 completed, and when the last kept item completed the
+  summary opened (`3 REVIEWS 100%`, `0 mistakes`, `All reviews sent`,
+  `Enter: home  R: next batch`). A second run wrapped up on a CORRECT frame
+  (`WRAP UP 2`, `1/2`) and the summary came after both kept items.
+- **Wrong-answer actions (REV-04).** NOT QUITE shows `C ok  A later  Tab
+  info`; `?` on feedback lists Enter, C, A, Tab, Esc with the same wording.
+  `C` on a wrong reading of 写真 (meaning already right) logged `queued seq 2
+  assignment 1006` and the count went to `WRAP UP 1`. `A` on a wrong 今夜
+  reading advanced; the READING question for 今夜 came back later. `C` and
+  `A` on a CHECK (warning) frame did nothing. A mistake taken back by `C` or
+  `A` is not counted in the summary (`0 mistakes`).
+- **Details on wrong (REV-07).** Wrong reading `ka` for 人 opened `ITEM
+  DETAIL 3/5`, `READING MNEMONIC`, `No mnemonic cached.` with `Space: page
+  Tab/Esc: back`; Esc returned to the NOT QUITE frame. Tab from that frame
+  opened `ITEM DETAIL 1/5`, `MEANINGS person`, `R じん`. The CHECK frame and
+  the CORRECT frames never opened a detail page.
+- **Strict typos (REV-02).** `photograp` for 写真 showed `CHECK`, `Close.
+  Check the spelling` with no answer shown and `Enter: edit  Esc: pause`;
+  Enter returned to the field with the text kept and adding `h` was CORRECT.
+  The warning did not count as a mistake. The lesson-quiz repeat was not run.
+- **Auto-advance (REV-06, R8 2 s set from Pause → Settings).** A CORRECT
+  frame advanced after about 3 s with no key. `K t` 0.8 s after a correct
+  answer showed the next field with `t`. A CHECK frame stayed 3.5 s and a NOT
+  QUITE frame stayed 3.5 s. Tab opened details that stayed 3.5 s, and after
+  Esc the CORRECT frame stayed (the timer is cancelled). Esc 1 s after a
+  correct answer opened Pause, which stayed 3.5 s; Continue returned to the
+  same CORRECT frame, which stayed another 3.5 s. With R8 Off (the other
+  runs) no frame advanced by itself.
+- **Feedback lines (REV-01/03).** Wrong meaning `zzz` for 日: `Answer day  +
+  sun` and the first hint sentence `Think of daylight.`. Wrong reading `ka`
+  for 日: `にち` and `The sun is nichi.`. A CORRECT reading showed `Reading
+  note: Nichi, not ni.`. 人 lists `じん、にん` on feedback.
+- **Next batch (REV-11).** The summary with due items left showed `R: next
+  batch`; `K r` began a 4-item session from the cache (`[review] session
+  with 4 items`, `1/4`). The log server returns no stage, so the summary read
+  `No stage changes` and no `SRS a -> b` line was possible.
+
+**CFG-01, CFG-02, CFG-04.**
+- **CFG-01.** Eight sections (`Reviews 14 settings` … `System 3 settings`);
+  Enter opens, Esc returns, and a re-entered list starts on Reviews. Right
+  and Left cycle; Typos Strict → Right → WaniKani (wrap at the end),
+  WaniKani → Left → Strict (wrap at the start). The 14-row Reviews list
+  shows a scroll thumb. From a review, Pause → Settings: Account shows `Wi-Fi
+  scan`, `Setup portal open` and `Sign out out` dimmed with `End the review
+  session first` (yellow after Enter); System shows `Reset settings` dimmed.
+  Esc, Esc returned to the Pause menu with Settings selected.
+- **CFG-02.** One change in each of Reviews, Lessons, Study, Sync & data,
+  Display & power and Reminders & sound, then `r`: all values read back on the
+  panel after boot (`[settings] loaded from /kanikey/settings.json`). Not
+  run: a fresh-NVS default check (needs an NVS erase) and the v0.1.0 `order`
+  → `rv.first` upgrade.
+- **CFG-04.** `?` on a lesson card opens `lessons` (Right/Space, Left/
+  Backspace, Enter, Q, R, Esc); on the Outbox screen `outbox` (Up/Down,
+  Enter/D, Esc); on Firmware `firmware` (Up/Down, Enter, Esc); on feedback
+  `reviews`. Esc closed only the help (the lesson card was still open). In
+  the setup portal (`P`, station mode) `?` changed nothing. Plain `/` paged a
+  lesson card `p1/6` → `p2/6`. Not run: the Wi-Fi scan screen.
+
+**SPEED-07.** Home with the synthetic cache, no input: the offline line read
+`Offline - 1m old` at 23:47:14 and `Offline - 2m old` at 23:49:01, so the
+60 s Home tick redraws. A bucket crossing could not be set up (the seed has
+one bucket, already due, and the real summary's next bucket had passed).
+
+**Lessons (LES-01, 03, 04, 05, 06).** Real lessons were only browsed: no
+`[lesson] start`, nothing quizzed or started on the real account.
+- **LES-01.** `L` listed 5 vocab (以前, 月末, 仕組み, 金魚, 映画); Enter
+  opened `1/5 p1/6`; Enter paged to `p6/6` (`Context`), then to `2/5 p1/9`;
+  Left went back to `1/5 p1/6`; `g` and `K /` went to `p2/6`, `<` back to
+  `p1/6`. The full five-card sequence was not paged (a blind burst of Enter
+  keys on real lessons was refused as unsafe). Space cannot be sent through
+  `K`.
+- **LES-04.** L2 `Radicals>Kanji>Vocab`: `[lesson] candidates 60, chosen 5`
+  and five radicals (Hook, Cloud, Weapon, Compare, Net, all `RAD L8`);
+  `Interleave types` listed RAD, KANJI, VOCAB, RAD, KANJI. L2 back to
+  WaniKani.
+- **LES-05.** L4 100 with L5 50 together: `workload check`, `Apprentice
+  items: 148 (limit 100)`, `Reviews due: 488 (limit 50)`, `Enter: continue
+  Esc: back`; Esc returned Home and `l` showed it again. L6 5 added no line
+  (nothing started today).
+- **LES-06.** Radical Hook: `1/5 p1/2`, `p2/2`, Meaning only, no Reading
+  page; `g` on `p2/2` stays. Kanji 次: `2/5 p1/9` … `p9/9`, Meaning pages
+  1-3, Reading `p7/9`, `Components and notes` `p9/9` (`Components: Ice +
+  Lack.`). Vocab 以前: Meaning `p1/6`, Reading `p2/6`, `Context` `p6/6`.
+- **LES-03 (synthetic `L`, `devhost`).** Enter through the pages into the
+  batch quiz (the dev `Q` command opens the practice quiz and ends with `No
+  /start sent.`), a correct answer, `[lesson] start confirm 1`, `Start 1
+  lesson? / They join your reviews in about 4 hours.`; Enter gave
+  `/v2/assignments/2001/start -> 200`, `[lesson] start 2001 -> 200`,
+  `[lesson] batch started 1`, and the server logged
+  `PUT /v2/assignments/2001/start body 52 B {"assignment":{"started_at":"2026-12-10T23:00:15Z"}}`.
+  With `A 422` (the dev fake code) the same flow logged `[lesson] dev start
+  code 422` and `batch started 1` with no request. After `d` (Wi-Fi off) the
+  confirmation ended on `Needs Wi-Fi - your batch stays here`, `Enter: retry
+  Esc: back`. `w` rejoined in 2.3 s; Home stayed 488/115.
+
+**Found (not fixed).**
+- The station setup portal screen (`P`) draws its last lines on top of each
+  other: `Token stored: validate on the page`, `Enter the token, then press
+  Finish.`, `Rad: 498 radicals` and `Enter code on page. Esc: cancel` overlap
+  at the bottom of the 135 px panel.
+- The dev `p` screenshot never answers while a manual sync holds the canvas
+  (`[kk] canvas released for TLS`); the recorder's `shot` step then blocks
+  and swallows the log until it is restarted. A tool limit, not a firmware
+  bug.
+- After `X` (clear synthetic cache) the next manual sync screen read `Sync
+  failed / Check Wi-Fi and token` with no log line; Enter retried and the
+  sync completed. The first `K s` right after `X` seems to fail before any
+  request.
+
+**Not run.** FIX-20 (bad first boot / two-strike rollback), FIX-07
+15-minute idle close (the portal opens in station mode with a saved network;
+the AP path needs the saved credentials changed), ONB-01, SPEED-01 `Every
+5`, SPEED-02/03/04, SPEED-05, API-04 remaining parts (no safe way found in
+this pass), REV-11 real `SRS a -> b` stages (the test server sends none),
+REV-06 blank-screen guard, REV-04 journal and practice, CFG-02 fresh NVS and
+upgrade, CFG-03 (not allowed), LES-02. Skipped as owner or hardware items:
+API-02/03, SETUP-09, SPEED-06, REM-01, AUD listening, RAD-04, UI-05, BT-01,
+PD-01…04, STO-05, MEM-03.
+
+**Afterwards.** Dev image unchanged (not reflashed); R13 Off and every
+setting above restored; devhost off, synthetic cache cleared (`X`) and a
+normal sync on the real account (Home `Synced 00:03`, level 8, 488 reviews,
+115 lessons); outbox 0; `Z 120`; recorder and log server stopped.
+
 ## STO-05 hardware checks (pending)
 
 Host build: review (native tests `run_sto05_tests`, 9 cases). Tick each item
@@ -1264,29 +1426,29 @@ instead.
 | `SPEED-01` | Submission policy: `Sending n/12`, Esc stop, pending count, next sync | `cardputer-adv-dev` | 2026-11-20 | `partial` | Synthetic cache + `devhost` to a local log server (no WaniKani writes). R12 `Immediately`: each completed item was posted at once (1005 at 16:23:16, 1004 at 16:23:26). After `d` (Wi-Fi off) the next four failed fast (`connect failed after 16 ms`, `HTTP 0, state 0`) and stayed queued; the summary read `6 REVIEWS 100% 1m`, `0 mistakes`, `4 pending`, `History 14 reviews, 86%`. `w` + `f` sent the four (`0 pending`); the server saw each of the six exactly once. The at-session-end send loop is covered by the REV-11 run (six POSTs, `All reviews sent`). Esc during `Sending n/N` needs a physical key (serial input is not read during the loop); `Every 5` not run. Esc (owner, 2026-11-20): synthetic session, `slow_server.py slow` (5 s per POST); four POSTs went out, Esc stopped the loop after the request in flight, summary `2 pending` (attempts 0); both cleared with `z` before any real sync. |
 | `SPEED-02/03/04` | Quick/full sync, non-modal Home, prefetch | `cardputer-adv-dev` | 2026-11-19 | `partial` | Auto quick sync logged the step transitions, `/v2/summary` and `[sync] complete`; a recent cache skipped the sync; the first on-demand lesson/review fetch joined Wi-Fi. Remaining: cold vs deep-sleep request list/time to Home, Home `sync n/m`, `Esc`/`Enter` mid-sync, a full auto sync with prefetch, untrusted clock. |
 | `SPEED-05` | Keep-alive/chunked transport; idle-age underflow fix | `cardputer-adv-dev` | 2026-11-19 | `partial` | Manual `S` sync: one session, `[http] session close after 35 requests`, `reuse` and `chunked keep`; `/v2/subjects?ids=419` returned 200, 2,199 B; min free heap 22,836 B; `[power] blank after 60002 ms idle`. Remaining: TLS spike numbers, a dropped reused connection, an explicit `/summary` parse check. |
-| `SPEED-07` | Home due count/next review updates within 60 s | — | — | `todo` | Two native Summary tests; the 60 s Home tick and the offline-clock line still need the hardware run (2026-11-19 v1 pass). |
-| `CFG-01` | Eight sections, open/back, cycle both ways, review lock, scroll, origin | `cardputer-adv-dev` | 2026-11-19 | `partial` | Home → Esc showed eight sections with counts (`Reviews 12`, `Lessons 6`, …); Reviews showed 12 rows; `Batch size` cycled 20 → 30 with Right and back to 20 with Left, with the help line. Remaining: `Esc`-back chain, wrap at both ends, review lock, scroll thumb, origin return. |
-| `CFG-02` | Registry persistence, defaults, R4 upgrade | `cardputer-adv-dev` | 2026-11-19 | `partial` | 47 rows and eight sections are live in the menu; one value (`Batch size`) cycled. Remaining: one change per section plus a power cycle, a fresh-NVS default check, and the v0.1.0 `order` → `rv.first` upgrade. 2026-11-20: R5 Off and R10 Minimal persisted across a reboot. |
+| `SPEED-07` | Home due count/next review updates within 60 s | `cardputer-adv-dev` | 2026-12-11 | `partial` | Home tick seen: `Offline - 1m old` became `2m old` with no input. A due-bucket crossing was not set up. See 2026-12-11. Earlier: Two native Summary tests; the 60 s Home tick and the offline-clock line still need the hardware run (2026-11-19 v1 pass). |
+| `CFG-01` | Eight sections, open/back, cycle both ways, review lock, scroll, origin | `cardputer-adv-dev` | 2026-12-11 | `pass` | Eight sections, Enter/Esc, Right/Left with wrap at both ends, scroll thumb, review lock (`End the review session first`, Reset dimmed) and Pause → Settings → Esc, Esc back to Pause. See 2026-12-11. Earlier: Home → Esc showed eight sections with counts (`Reviews 12`, `Lessons 6`, …); Reviews showed 12 rows; `Batch size` cycled 20 → 30 with Right and back to 20 with Left, with the help line. Remaining: `Esc`-back chain, wrap at both ends, review lock, scroll thumb, origin return. |
+| `CFG-02` | Registry persistence, defaults, R4 upgrade | `cardputer-adv-dev` | 2026-12-11 | `partial` | One change in each of six sections survived `r` and was read back. Fresh-NVS defaults and the v0.1.0 upgrade remain. See 2026-12-11. Earlier: 47 rows and eight sections are live in the menu; one value (`Batch size`) cycled. Remaining: one change per section plus a power cycle, a fresh-NVS default check, and the v0.1.0 `order` → `rv.first` upgrade. 2026-11-20: R5 Off and R10 Minimal persisted across a reboot. |
 | `CFG-03` | Reset: second Enter, Esc cancel, keeps account, brightness, review lock | `cardputer-adv-dev` | 2026-11-19 | `partial` | Two Enters showed `Settings reset`; token/Wi-Fi/cache/outbox survived. Remaining: brightness/timers after reset and reset during a review. 2026-11-20: first Enter shows `Reset settings? Enter again, Esc cancel`; Esc cancels (and also leaves the System section); the second Enter showed `Settings reset` and Batch size 30→20, Back-to-back Off→On, Header Minimal→SRS+accuracy, R12 Immediately→At session end; Wi-Fi, token, cache and outbox kept. |
-| `CFG-04` | Help on Home/Settings/feedback/lesson/Outbox/Firmware; Esc closes; hint width | `cardputer-adv-dev` | 2026-11-19 | `partial` | `?` on Home opened the seven-row `home` table with `Esc: close`; Settings showed Up/Down/Enter/Left/Right/Esc; in an answer field `?` opened the `reviews` table without typing `?`; the Home hint `Enter: reviews  L  S  Esc: menu` fits. Remaining: lesson/Outbox/Firmware tables, the swallow/close path, plain `/` paging, portal/Wi-Fi refusal. |
-| `REV-01/03` | Feedback: all accepted answers/synonyms, grouped readings, hint line, lesson quiz | `cardputer-adv-dev` | 2026-11-20 | `partial` | Real review, wrong answers only, session dropped by a reboot (outbox 0). 何月 `month`: `NOT QUITE`, `You typed month`, `Answer What Month / Which Month` (all accepted, wrapped). Reading `gatsu`: `Y がつ` / `A なんがつ`. 南 `zzz`: `Answer South` plus a two-line meaning hint ending in `...`; reading `kana`: `Y かな` / `A みなみ` (its only accepted reading) plus the reading mnemonic line. A kanji with several accepted readings (on/kun grouping) and the lesson-quiz variant were not seen. |
-| `REV-02` | WaniKani vs Strict typo policy | `cardputer-adv-dev` | 2026-11-19 | `partial` | Default: `tonigh` for 今夜 was CORRECT with `Close: tonight`; `tonite` (distance 3) correctly stayed NOT QUITE. Strict path and lesson quiz not run; R6 was returned to WaniKani. |
-| `REV-04` | C/A on Incorrect; warning; bar/help | `cardputer-adv-dev` | 2026-11-19 | `partial` | R7 On: wrong `banana` for 今夜's meaning + `C` moved to the `READING` question; a wrong kana reading + `A` requeued the item and advanced to 人 with no completion. Journal, warning, bar/help and practice checks remain. |
-| `REV-05` | Pause four rows; wrap-up prune/count/summary | `cardputer-adv-dev` | 2026-11-19 | `partial` | Pause showed `Continue / Wrap up / End session / Settings`; after completing 今夜's meaning, Wrap up kept the reading with `WRAP UP 1` and `1/1`. Multi-item prune, idempotence and summary checks remain. |
-| `REV-06` | Auto-advance delay, typed-key advance, guards | `cardputer-adv-dev` | 2026-11-19 | `partial` | R8 `2 s`: answering `tonight` for 今夜 advanced to the `READING` question without Enter. Back-to-back Off, minimal header and the wrong/warning/detail/pause/blank guards remain. |
-| `REV-07` | Wrong meaning/reading opens the matching detail page; return | `cardputer-adv-dev` | 2026-11-19 | `partial` | R9 On: a wrong `banana` for 今夜's meaning opened `ITEM DETAIL 2/6`, `MEANING MNEMONIC`, with `Tab/Esc: back`. Reading page, return path and empty-mnemonic state remain. |
+| `CFG-04` | Help on Home/Settings/feedback/lesson/Outbox/Firmware; Esc closes; hint width | `cardputer-adv-dev` | 2026-12-11 | `partial` | `?` on a lesson card, the Outbox and Firmware screens opened their tables; Esc closed only the help; the portal ignored `?`; plain `/` paged. The Wi-Fi scan screen refusal remains. See 2026-12-11. Earlier: `?` on Home opened the seven-row `home` table with `Esc: close`; Settings showed Up/Down/Enter/Left/Right/Esc; in an answer field `?` opened the `reviews` table without typing `?`; the Home hint `Enter: reviews  L  S  Esc: menu` fits. Remaining: lesson/Outbox/Firmware tables, the swallow/close path, plain `/` paging, portal/Wi-Fi refusal. |
+| `REV-01/03` | Feedback: all accepted answers/synonyms, grouped readings, hint line, lesson quiz | `cardputer-adv-dev` | 2026-12-11 | `partial` | Synthetic 日: wrong meaning showed `Answer day  + sun` and `Think of daylight.`; wrong reading showed `にち` and `The sun is nichi.`; 人 lists `じん、にん`. The real on/kun grouping and the lesson-quiz variant remain. See 2026-12-11. Earlier: Real review, wrong answers only, session dropped by a reboot (outbox 0). 何月 `month`: `NOT QUITE`, `You typed month`, `Answer What Month / Which Month` (all accepted, wrapped). Reading `gatsu`: `Y がつ` / `A なんがつ`. 南 `zzz`: `Answer South` plus a two-line meaning hint ending in `...`; reading `kana`: `Y かな` / `A みなみ` (its only accepted reading) plus the reading mnemonic line. A kanji with several accepted readings (on/kun grouping) and the lesson-quiz variant were not seen. |
+| `REV-02` | WaniKani vs Strict typo policy | `cardputer-adv-dev` | 2026-12-11 | `partial` | Strict: `photograp` gave `CHECK` / `Close. Check the spelling` / `Enter: edit`, no mistake counted; the corrected text was CORRECT. The lesson-quiz repeat remains. See 2026-12-11. Earlier: Default: `tonigh` for 今夜 was CORRECT with `Close: tonight`; `tonite` (distance 3) correctly stayed NOT QUITE. Strict path and lesson quiz not run; R6 was returned to WaniKani. |
+| `REV-04` | C/A on Incorrect; warning; bar/help | `cardputer-adv-dev` | 2026-12-11 | `partial` | `C ok  A later  Tab info` and `?` agree; `C` completed an item whose other part was done (`queued seq 2 assignment 1006`); `A` brought the READING question back later; `C`/`A` on CHECK did nothing. Journal and practice checks remain. See 2026-12-11. Earlier: R7 On: wrong `banana` for 今夜's meaning + `C` moved to the `READING` question; a wrong kana reading + `A` requeued the item and advanced to 人 with no completion. Journal, warning, bar/help and practice checks remain. |
+| `REV-05` | Pause four rows; wrap-up prune/count/summary | `cardputer-adv-dev` | 2026-12-11 | `pass` | Wrap up after partial progress: `WRAP UP 2`, `2/3`, untouched items dropped; second Wrap up unchanged; count fell to `WRAP UP 1`; the summary opened after the last kept item; Continue works. See 2026-12-11. Earlier: Pause showed `Continue / Wrap up / End session / Settings`; after completing 今夜's meaning, Wrap up kept the reading with `WRAP UP 1` and `1/1`. Multi-item prune, idempotence and summary checks remain. |
+| `REV-06` | Auto-advance delay, typed-key advance, guards | `cardputer-adv-dev` | 2026-12-11 | `partial` | R8 2 s: CORRECT advanced after ~3 s; typed `t` carried to the next field; CHECK and NOT QUITE waited; Tab details, Pause and Continue cancelled the timer. The blank-screen guard remains. See 2026-12-11. Earlier: R8 `2 s`: answering `tonight` for 今夜 advanced to the `READING` question without Enter. Back-to-back Off, minimal header and the wrong/warning/detail/pause/blank guards remain. |
+| `REV-07` | Wrong meaning/reading opens the matching detail page; return | `cardputer-adv-dev` | 2026-12-11 | `pass` | Wrong reading opened `ITEM DETAIL 3/5` `READING MNEMONIC` (`No mnemonic cached.` empty state), Esc returned to the frame, Tab opened page 1; CHECK and CORRECT frames never opened a page. See 2026-12-11. Earlier: R9 On: a wrong `banana` for 今夜's meaning opened `ITEM DETAIL 2/6`, `MEANING MNEMONIC`, with `Tab/Esc: back`. Reading page, return path and empty-mnemonic state remain. |
 | `REV-08` | Order fetch/selection, visible order, fallback, cached | `cardputer-adv-dev` | 2026-11-19 | `partial` | R2 `Oldest available` fetched the full due set: 8 pages, 228,077 B, 464 assignments, 20 chosen, then a 20-item queue (`二斤`, `氏`, `出す`, …), with no reset. Visible SRS/level/type order, fallback and cached-offline checks remain. |
 | `REV-09/12` | Back-to-back Off; minimal header | `cardputer-adv-dev` | 2026-11-20 | `pass` | R5 Off + R10 `Minimal`: the header showed only `REVIEWS` and `1/20` (no `SRS n %`); after 何月's meaning the next prompts were 門 and 小文字 meanings, not 何月's reading (with R5 On the reading follows at once, seen in REV-10/REV-11). Both values survived a reboot and were restored by the reset. |
 | `REV-10` | Backspace repeat, Fn/Ctrl clear, kana units, 64-byte cap | `cardputer-adv-dev` | 2026-11-20 | `pass` | Real review, 学 reading prompt through the matrix IME: `tabe` showed `たべ`, Backspace left `た` (romaji `ta`); `kann` gave `たかん`, Backspace left `たか` (romaji `taka`). Meaning prompt: `tabe` + Backspace left `tab`. Only wrong answers were typed and the session was dropped by a reboot; outbox stayed 0. Held-Backspace repeat, Fn/Ctrl+Backspace clear and the 64-byte cap (the box scrolls, so the length is not visible) remain; serial `K` cannot hold keys or add modifiers. 2026-11-20 by the owner on the keys: held Backspace deletes one, pauses, then repeats until empty and stops on release; Fn+Backspace and Ctrl+Backspace each cleared the field. |
-| `REV-11` | Mistakes list, navigation, `R` next batch, stage updates, layout | `cardputer-adv-dev` | 2026-11-20 | `partial` | Synthetic 6-item cache (`C`) with `devhost` to a local `slow_server.py log` (no WaniKani writes; six `POST /v2/reviews` with assignments 1001–1006 reached the test server, each `200 {}`). Summary: `6 REVIEWS 61% 5m`, `No stage changes`, `7 mistakes`, `All reviews sent`, `Enter: home` and no `R: next batch` (0 due). Tab opened `1-3/3`: 人 `person M0 R1` じん, 写真 `photograph × zzz` しゃしん, 今夜 `tonight × zzz` こんや, each `pending` (the test server returns no stage); Down moved the focus, Esc returned to the stats, Enter went Home. The stats footer did not name Tab; it now reads `Enter: home  Tab: mistakes` (not yet seen on the panel). `R` with due remaining and real `SRS a -> b` stages remain. Side note: `konnya` types こんにゃ by design (`n'` before y, FIX-05). |
-| `REV-13` | Backspace on CORRECT marks the answer wrong; completed item leaves the outbox | `cardputer-adv-dev` | 2026-12-10 | `partial` | R13 On, synthetic `C` cache (no Wi-Fi): hint `Enter: next  Bksp: wrong`; open item → `[review] mark wrong`, outbox 0; completed radical → `queued seq 1`, then `seq 1 withdrawn after write`, cache back to 6 due, outbox 0. The sent `incorrect_*_answers` (needs Wi-Fi and a real review) remains. See 2026-12-10. |
+| `REV-11` | Mistakes list, navigation, `R` next batch, stage updates, layout | `cardputer-adv-dev` | 2026-12-11 | `partial` | `R: next batch` with due items left started a 4-item session (`1/4`). Real `SRS a -> b` stages remain (the test server returns none). See 2026-12-11. Earlier: Synthetic 6-item cache (`C`) with `devhost` to a local `slow_server.py log` (no WaniKani writes; six `POST /v2/reviews` with assignments 1001–1006 reached the test server, each `200 {}`). Summary: `6 REVIEWS 61% 5m`, `No stage changes`, `7 mistakes`, `All reviews sent`, `Enter: home` and no `R: next batch` (0 due). Tab opened `1-3/3`: 人 `person M0 R1` じん, 写真 `photograph × zzz` しゃしん, 今夜 `tonight × zzz` こんや, each `pending` (the test server returns no stage); Down moved the focus, Esc returned to the stats, Enter went Home. The stats footer did not name Tab; it now reads `Enter: home  Tab: mistakes` (not yet seen on the panel). `R` with due remaining and real `SRS a -> b` stages remain. Side note: `konnya` types こんにゃ by design (`n'` before y, FIX-05). |
+| `REV-13` | Backspace on CORRECT marks the answer wrong; completed item leaves the outbox | `cardputer-adv-dev` | 2026-12-11 | `pass` | R13 On, synthetic cache, `devhost`: after mark-wrong the radical came back and was sent; the log server showed `POST /v2/reviews` for assignment 1001 with `incorrect_meaning_answers` 1 and the other five items 0. See 2026-12-11. Earlier: R13 On, synthetic `C` cache (no Wi-Fi): hint `Enter: next  Bksp: wrong`; open item → `[review] mark wrong`, outbox 0; completed radical → `queued seq 1`, then `seq 1 withdrawn after write`, cache back to 6 due, outbox 0. The sent `incorrect_*_answers` (needs Wi-Fi and a real review) remains. See 2026-12-10. |
 | `REV-14` | Pause rows with Wrap up hidden and shown | `cardputer-adv-dev` | 2026-12-10 | `pass` | R14 Hidden: `Continue / End session / Settings`; Down from Continue → End session; Up/Down wrap both ways; Enter on Settings opens Settings, Esc returns. R14 Shown: the four REV-05 rows. See 2026-12-10. |
-| `LES-01` | Browse a 5-card batch with all keys; no `[lesson] start` | `cardputer-adv-dev` | 2026-11-19 | `partial` | `L` fetched 5 lessons and showed the `1/5` list; Enter opened the `1/5 p1/4` card; no `[lesson] start`. The full page walk with Space/Left and the five-card sequence were not recorded. |
+| `LES-01` | Browse a 5-card batch with all keys; no `[lesson] start` | `cardputer-adv-dev` | 2026-12-11 | `partial` | Real lessons, no `[lesson] start`: Enter, Left, `<`, `g` and `/` paged card 1 (`p1/6`..`p6/6`) and card 2 (`p1/9`). The five-card sequence was not paged. See 2026-12-11. Earlier: `L` fetched 5 lessons and showed the `1/5` list; Enter opened the `1/5 p1/4` card; no `[lesson] start`. The full page walk with Space/Left and the five-card sequence were not recorded. |
 | `LES-02` | Batch quiz of 5 with two mistakes; requeue; no outbox growth | `cardputer-adv-dev` | 2026-11-20 | `pass` | Real 5-lesson batch (以前, 月末, 仕組み, 金魚, 映画), all cards paged, `[lesson] quiz 5 items`. Two mistakes on 映画 (`zzz` meaning → `NOT QUITE` + cross, `You typed zzz`, `Answer Movie / Film`; `かな` reading). The other four completed in turn (`2/5`…`4/5`); 映画 came back last as `5/5` and passed (`CORRECT` + check). Enter opened `Start 5 lessons? / They join your reviews in about 4 hours`; Esc left without a `PUT /start` (none in the log). Outbox stayed `0 items`, Home still 115 lessons. |
-| `LES-03` | Start 5 on Wi-Fi, offline, already-started 422 | `cardputer-adv-dev` | 2026-11-19 | `partial` | A later real batch sent 5 `PUT /start`, all 200; Home dropped from 120 to 115 lessons. Offline start, 422 and already-started-elsewhere were not run; the confirmation/progress text was not recorded. |
-| `LES-04` | L2 order; fresh level shows the radical first, whole unlock reachable | `cardputer-adv-dev` | 2026-11-19 | `partial` | Lessons showed `Order: WaniKani`; Right changed it to `Radicals>Kanji>Vocab` then `Interleave types`; Left restored WaniKani. Fresh-level radical-first and the 60-candidate checks remain. |
-| `LES-05` | L4 threshold screen + Esc; L5/L6 and multi-reason | `cardputer-adv-dev` | 2026-11-19 | `partial` | L4 100 with A150 opened `WORKLOAD CHECK — Apprentice items: 150 (limit 100)` and `Enter: continue  Esc: back`; Esc returned Home without a fetch. L5/L6 and the multi-reason guard remain. |
-| `LES-06` | Kanji/radical/vocab topic pages, long mnemonic, `p` counter | `cardputer-adv-dev` | 2026-11-19 | `partial` | First VOCAB card `1/5 p1/6`, `VOCAB L7`, 以前, `Meaning`; page 2 `READING` and page 3 continued the reading topic. Kanji/radical card sets and the Context page remain. |
+| `LES-03` | Start 5 on Wi-Fi, offline, already-started 422 | `cardputer-adv-dev` | 2026-12-11 | `partial` | Synthetic `L` + `devhost`: start confirm, `PUT /v2/assignments/2001/start` 200, `batch started 1`; `A 422` simulated an already-started item (`dev start code 422`); offline showed `Needs Wi-Fi - your batch stays here`. A real HTTP 422 was not seen. See 2026-12-11. Earlier: A later real batch sent 5 `PUT /start`, all 200; Home dropped from 120 to 115 lessons. Offline start, 422 and already-started-elsewhere were not run; the confirmation/progress text was not recorded. |
+| `LES-04` | L2 order; fresh level shows the radical first, whole unlock reachable | `cardputer-adv-dev` | 2026-12-11 | `partial` | Real L8: `Radicals>Kanji>Vocab` chose 5 of 60 candidates, all radicals first; `Interleave types` mixed types. The whole-unlock reach on a fresh level remains. See 2026-12-11. Earlier: Lessons showed `Order: WaniKani`; Right changed it to `Radicals>Kanji>Vocab` then `Interleave types`; Left restored WaniKani. Fresh-level radical-first and the 60-candidate checks remain. |
+| `LES-05` | L4 threshold screen + Esc; L5/L6 and multi-reason | `cardputer-adv-dev` | 2026-12-11 | `partial` | L4 100 + L5 50: `Apprentice items: 148 (limit 100)` and `Reviews due: 488 (limit 50)`, Esc returned Home, shown again on the next `l`. L6 cannot trigger with nothing started today. See 2026-12-11. Earlier: L4 100 with A150 opened `WORKLOAD CHECK — Apprentice items: 150 (limit 100)` and `Enter: continue  Esc: back`; Esc returned Home without a fetch. L5/L6 and the multi-reason guard remain. |
+| `LES-06` | Kanji/radical/vocab topic pages, long mnemonic, `p` counter | `cardputer-adv-dev` | 2026-12-11 | `pass` | Radical `p1/2`..`p2/2` with no Reading page; kanji 次 `p1/9`..`p9/9` (long mnemonic, Reading, Components); vocab `p1/6`..`p6/6` with Context; the counter matched. See 2026-12-11. Earlier: First VOCAB card `1/5 p1/6`, `VOCAB L7`, 以前, `Meaning`; page 2 `READING` and page 3 continued the reading topic. Kanji/radical card sets and the Context page remain. |
 | `SETUP-09` | Wi-Fi scan, masked password, join/save/failure, hidden SSID, boot, lock | `cardputer-adv-dev` | 2026-11-19 | `partial` | 2.4 GHz list with SSID/signal/`WPA2`; `Esc` returned to Account; password masked with `Tab: show`; `wrongpass` for Shimokitazawa showed `wrong password; try again` and kept the saved network. Successful join/save, hidden SSID, boot flow, review lock and power guard remain. |
 | `ONB-01` | Split packs, v1 fallback, missing radical, About two lines | `cardputer-adv-dev` | 2026-11-19 | `partial` | The card still held the v1 combined `glyphs.kgp`; Home, lessons and About rendered through the fallback; About showed both `Font:` and `Rad:` lines split by role. Split `glyphs.kgp`/`radicals.kgp`, missing-radical boot and both upload paths remain. |
 | `ONB-02` | Portal download/upload, failure/cancel, heap | `cardputer-adv-dev` | 2026-11-19 | `partial` | Station page (code 915461) showed `Font: 7269 glyphs, 64/32/20 px`, `Radicals: 498 radicals`, `Check pack again`, `Upload radical pack` and `Card free: 29.5 GB`; `Download pack` was absent with a ready font. A 56-byte `glyphs-bad-small.kgp` returned `Not a radical pack: pack: no radicals.` and kept the 498 radicals. Empty-card download, cut Wi-Fi, valid phone upload, truncated upload, `Esc` cancel and heap checks remain. |

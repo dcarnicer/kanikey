@@ -9,7 +9,7 @@ Decision D2 (2026-11-01) replaces the per-card start with WaniKani's batch flow:
 | LES-03 | Start the batch | P1 | M | LES-01, LES-02; ARCH-03 (journal, optional) | 2 | review (2026-11-19: confirmed start; hardware smoke pending) |
 | LES-04 | Ordering | P2 | M | LES-01, FIX-08, ARCH-03 | 2 | review (2026-11-19: L2 order; hardware pending) |
 | LES-05 | Workload guard | P2 | S | LES-01, ARCH-02 | 2 | review (2026-11-19: guard + Esc; hardware pending) |
-| LES-06 | Card pages by topic | P2 | M | LES-01 | 2 | review (2026-11-19: topic pages; hardware partial) |
+| LES-06 | Card pages by topic | P2 | M | LES-01 | 2 | done (2026-11-19: topic pages; hardware passed 2026-12-11) |
 
 **Implementation (2026-11-19).** LES-04 reads `ls.order`: WaniKani is the
 default, `Radicals>Kanji>Vocab` stable-groups the 60-candidate pool and
