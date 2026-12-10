@@ -373,6 +373,12 @@ void clearDevCache() {
         state().screen.screen = Screen::Boot;
     state().session.gSyncedAt = 0;
     state().cache.gCacheSavedAt = 0;
+    // FIX-31: forget the last sync outcome too. A stale gSyncAttempted/gNetLine
+    // made the Boot screen show "Sync failed / NET: ..." for a cache that was
+    // simply emptied; now it reads "Not synced".
+    state().sync.gSyncAttempted = false;
+    state().sync.gSyncIssue = SyncIssue::None;
+    snprintf(state().ui.gNetLine, sizeof state().ui.gNetLine, "Cache cleared");
     state().display.gDirty = true;
     Serial.println("[cache] dev cache cleared");
 }
