@@ -1259,6 +1259,119 @@ setting above restored; devhost off, synthetic cache cleared (`X`) and a
 normal sync on the real account (Home `Synced 00:03`, level 8, 488 reviews,
 115 lessons); outbox 0; `Z 120`; recorder and log server stopped.
 
+### 2026-12-11 — integ/2026-12-11 image on the device
+
+Cardputer ADV `9c:cc:01:e0:aa:c8`. Image: `integ/2026-12-11` (main
+`8ddebec` + FIX-29 + Latin-1 accents + MEM-32 + MEM-22,
+`firmware.factory.bin` 2,051,936 B), flashed at 0x0 with the ROM loader
+(`--after no-reset` then `--before no-reset --after watchdog-reset`). The
+recorder was started a few seconds after the watchdog reset, so the very first
+boot was **not captured**; the log starts at a second boot (the recorder's port
+open resets the board). Real cache level 8, 488 reviews, 115 lessons. Only
+wrong answers were typed on the real batch (火星 reading `zzz`); nothing
+completed and the outbox stayed 0. Everything that sends used the synthetic
+`C` cache with `devhost 192.168.1.42 8443` and `slow_server.py log` (6
+`POST /v2/reviews`, assignments 1001-1006); lessons were only browsed.
+
+**MEM-22 (first boot and detail on demand).**
+- Second boot, `automatic full (cold boot 1)`: the sync fetched the batch
+  (`/v2/subjects?ids=…` ×4) and logged `[cache] subjects saved: 20 subjects,
+  20454 bytes, 111 ms`, `[cache] detail released for 20 subjects, heap 81304
+  -> 105340 free` (A 81,304, B 105,340: +24,036 B), `batch evicted, 20
+  assignments remain on disk`, then `subjects loaded: 20 subjects, 20454 bytes,
+  32 ms`. The v14 format refusal line was not seen (it belongs to the missed
+  first boot).
+- Meaning/reading feedback for 火星 (9010), `D`: `[detail] subject 9010 from
+  batch file, heap 131484 -> 130452 free` (Wi-Fi off) and `102740 -> 101720`
+  (Wi-Fi up). Pages `1/6` meanings and reading, `2/6` `MEANING MNEMONIC` ("The
+  fire star is Mars. …"), `4/6` `NOTES` (`No study notes.`). Three `K /` gave no
+  second `[detail]` line. After Esc the heap was 136,160 (before 131,484) and
+  102,740 (before 102,740).
+- Lessons (`l`, five vocab, Wi-Fi up): `1/5 p2/6` Reading page with the
+  mnemonic text, `p4/6` `Components and notes`, `p6/6` Context (earlier
+  runs); no `[lesson] start`.
+
+**MEM-32.**
+- `[wifi] idle off after 60 s` on Home at 85.9 s (last use 25.9 s) and at
+  275.3 s after a manual sync (last use 215.6 s); `idle off after 30 s` in a
+  review at 136.7 s and 319.2 s (join at 106.7 s / 289.2 s).
+- Rejoin: `[wifi] rejoin after idle off`, `joining`, `[wifi] fast rejoin ch 6 ok
+  (1703 ms)`, `connected in 1704 ms (fast)` (a normal scan join takes
+  2,301-2,401 ms). The synthetic review start (`v`) and the session-end send
+  each rejoined this way; the manual `w` also took the fast path (1,702 ms).
+- Send after an idle off: six items completed, the last answer at 398.9 s; Esc
+  Enter → `[wifi] rejoin after idle off`, `fast rejoin ch 6 ok (1702 ms)`, six
+  `[outbox] sent assignment … (200)`, six POSTs on the log server (1004, 1006,
+  1005, 1001, 1003, 1002), `[outbox] 0 items`, `All reviews sent`.
+- Setup portal (`P`, station mode): no `idle off` line in the 75 s it stayed
+  open; Esc → `portal stopped`.
+- Not run: `[wifi] off before light sleep` (needs a key to wake).
+
+**FIX-29.** 人 reading `jin`: CORRECT shows `You typed` / `jin` / `Answer` /
+`じん、にん` (labels in full, no `Y`/`A`). Meaning NOT QUITE for 今夜: `You
+typed zzz`, `Answer tonight`, `Enter: next  Tab: details  Esc: quit`. The
+multi-line 小学生 case was not available.
+
+**Latin-1: not testable.** The `C` seed lists assignments 1007 and 1008 but its
+summary bucket still holds only ids 1-6 (`6 due`), so a review session
+contains six items and never offers 理由/歌 (`[cache] loaded: 8 cached
+assignments, 6 due`). `razón`/`canción` glyphs and the detail meaning line were
+not seen.
+
+**Heap points (free / largest; the main column is 3.3.11 on `e4aea64` from
+the 2026-12-10 MEM-03 table).**
+
+| Point | main | integ image |
+|---|---:|---:|
+| Boot heap, before SD | 210,076 / 163,828 | 210,064 / 163,828 |
+| 1. Home after boot, no Wi-Fi | 185,292 / 139,252 | 185,284 / 139,252 (boot line) |
+| 2. Home after the boot sync, Wi-Fi up | 127,612 / 49,140 | 122,404 / 38,900 |
+| 2b. Home after a manual sync, Wi-Fi up | — | 122,168 / 38,900 |
+| 2c. Home after `idle off after 60 s` | — | 155,872 / 38,900 (and 155,696 / 38,900) |
+| 3. Review question, batch from the card, Wi-Fi up | 86,168 / 32,756 | 102,648 / 38,900 |
+| 3b. same, after `idle off after 30 s` | — | 136,380 / 38,900 |
+| 5. Meaning/reading feedback, Wi-Fi up | 81,240 / 32,756 | 102,740 / 38,900 |
+| 5b. Feedback, Wi-Fi off | — | 131,484 / 38,900 |
+| 6. During a clip (`alloc 29536`), Wi-Fi off | 51,316 / 31,732 | 95,188 / 31,732 |
+| 6b. After the clip (`freed`) | — | 130,464 / 38,900 |
+| 7. Home after End session, Wi-Fi up | 126,060 / 32,756 | 122,568 / 38,900 |
+
+- The review and clip points gain 16-44 KB, mostly from MEM-22 (resident
+  detail gone) plus MEM-32 (link off). The largest block at Home is **lower**
+  than main (38,900 against 49,140) and does not grow after the idle off,
+  although free heap rises by 33 KB; the review largest block (38,900) is the
+  same as the 3.3.13 sample and not above the §4 target.
+- The one clip was played before M4/M5 were muted (see below); the clip's
+  mute behaviour was not checked.
+
+**Found (not fixed).**
+- `C` seed: the summary bucket lists ids 1-6 only, so the Latin-1 items 1007 and
+  1008 are never due (see above).
+- After `X`, `K s` does nothing visible (no sync starts); Enter on the resulting
+  `Sync failed` screen starts the sync (seen on both images).
+- A dev `p` screenshot taken while a manual sync holds the canvas never
+  answers and wedges the recorder; not a firmware bug.
+- Largest free block does not rise with the link off (Home 38,900 against
+  main's 49,140).
+
+**Per-piece result.**
+
+| Piece | Result |
+|---|---|
+| MEM-22 | partial: detail released (+24 KB), card read (`from batch file`), no repeat, heap returns, lessons pages show; the v14 refusal line was not captured |
+| MEM-32 | partial: idle off 60/30 s, rejoin and fast rejoin (1.7 s), send after idle off, portal keeps the link pass; `off before light sleep` not run |
+| FIX-29 | pass for the reading CORRECT and meaning NOT QUITE frames; 小学生 case not run |
+| Latin-1 | not run (seed bug) |
+
+**Not run.** SPEED-01 `Every 5`, SPEED-02/03/04 and SPEED-05 re-runs (the
+boot sync logged `session close after 38 requests`; no new timing taken).
+
+**Afterwards.** The integration image stays on the device. Real cache synced
+(`Synced 00:20`, level 8, 488 reviews, 115 lessons), outbox 0, devhost off,
+`Z 120`, recorder and log server stopped. Settings: only M4 Sounds Off and M5
+Volume Low changed, at the owner's request (they were On and Medium); they are
+left that way.
+
 ## STO-05 hardware checks (pending)
 
 Host build: review (native tests `run_sto05_tests`, 9 cases). Tick each item
