@@ -63,6 +63,9 @@
 #endif
 #include "platform/AudioCache.h"
 #include "platform/CriticalStore.h"
+#if KK_BLE_PROBE
+#include "platform/BleKeyboard.h"
+#endif
 #include "platform/GlyphPack.h"
 #include "platform/JournalStore.h"
 #include "platform/PracticeStore.h"
@@ -1299,6 +1302,10 @@ void setup() {
 
 void loop() {
     tgc::board::update();
+#if KK_BLE_PROBE
+    // BT-01 probe: BLE reports become KeySource::Ble events in the same queue.
+    kk::ble::pump();
+#endif
     // REM-03: advances a running sound cue. Before any early return below, so a
     // cue finishes even while the panel is blank.
     kk::sound::soundTick(millis());
