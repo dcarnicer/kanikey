@@ -620,7 +620,9 @@ Wi-Fi network, the settings). The first card mount of the new image moves or
 copies them, before anything loads. Nothing is lost on the first boot.
 
 1. **Put the card in** before the first boot of the new image. Over-the-air
-   (§7.1) or USB (§7.3) both work. The migration needs the card: without it,
+   (§7.1, only from an Arduino-ESP32 3 image) or USB (§7.3) both work; a
+   device on v0.2.0 or older (Arduino-ESP32 2.0.17) needs the USB upload of
+   §7.3, which keeps NVS. The migration needs the card: without it,
    nothing moves, and the device shows `No SD card` until the card is in.
 2. **Read the serial log** (`pio device monitor -b 115200`) or check that the
    device still shows its reviews. A successful run logs one line per item:
