@@ -8,15 +8,15 @@ These fourteen tasks turn the review session into a configurable, WaniKani-faith
 | REV-02 | Typo policy | P1 | S | FIX-03, ARCH-01, ARCH-02 | 2 | review (2026-11-19: merged; hardware pending) |
 | REV-03 | Useful wrong-answer line | P2 | S | ARCH-01 | 2 | review (2026-11-19: merged; hardware pending) |
 | REV-04 | Wrong-answer actions | P2 | M | ARCH-01, ARCH-02, ARCH-03 | 2 | review (2026-11-19: merged; hardware pending) |
-| REV-05 | Wrap up | P2 | M | ARCH-01 | 2 | review (2026-11-19: merged; hardware pending) |
+| REV-05 | Wrap up | P2 | M | ARCH-01 | 2 | done (2026-11-19: merged; hardware passed 2026-12-11) |
 | REV-06 | Auto-advance on correct | P2 | S | ARCH-01, ARCH-02 | 2 | review (2026-11-19: merged; hardware pending) |
-| REV-07 | Details on wrong | P3 | S | ARCH-01, ARCH-02 | 2 | review (2026-11-19: merged; hardware pending) |
+| REV-07 | Details on wrong | P3 | S | ARCH-01, ARCH-02 | 2 | done (2026-11-19: merged; hardware passed 2026-12-11) |
 | REV-08 | More review orders | P2 | L | ARCH-01, ARCH-02, ARCH-03; SPEED-05 for option B | 2 | review (2026-11-19: merged; hardware pending) |
 | REV-09 | Back-to-back | P2 | S | ARCH-01, ARCH-02 | 2 | review (2026-11-19: merged; 2026-11-20: R4 Random per item and R5 Off by default; hardware pending) |
 | REV-10 | Input editing | P2 | M | ARCH-01 | 2 | review (2026-11-19: merged; hardware pending) |
 | REV-11 | Richer session summary | P2 | M | ARCH-01, SPEED-01 | 2 | review (2026-11-19: merged; hardware pending) |
 | REV-12 | Minimal header | P3 | S | ARCH-01, ARCH-02 | 2 | review (2026-11-19: merged; hardware pending) |
-| REV-13 | Mark a correct answer wrong | P3 | M | REV-04, ARCH-01, ARCH-02 | 2 | review (2026-11-23: code + native tests; merged 2026-12-10; hardware 2026-12-10: undo passed, sent `incorrect_*_answers` pending) |
+| REV-13 | Mark a correct answer wrong | P3 | M | REV-04, ARCH-01, ARCH-02 | 2 | done (2026-11-23: code + native tests; merged 2026-12-10; hardware passed 2026-12-11) |
 | REV-14 | Hide Wrap up | P3 | S | REV-05, ARCH-02 | 2 | done (2026-12-10: code + native tests; hardware passed) |
 
 **Implementation (2026-11-19).** REV-01/03 are merged: feedback lists every
