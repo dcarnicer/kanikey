@@ -417,6 +417,9 @@ std::shared_ptr<const kk::SubjectDetail> subjectDetailFor(const kk::Subject& s) 
             }
         }
     }
+    // MEM-32: use the link only if it is up. No wifiEnsure() here: a rejoin takes
+    // ~3.5 s and would block the card just to show a detail page, which falls
+    // back to the card copy instead. The fetch itself still counts as network use.
     if (!from && kk::DevToken::has() && kk::DevWifi::connected()) {
         const std::vector<kk::Subject> fetched =
             kk::fetchSubjectsByIds(kk::DevToken::load(), std::vector<uint32_t>{s.id}, 1);
