@@ -168,7 +168,7 @@ void seedDevCache() {
     snapshot.meta.savedAt = stamp;
     snapshot.meta.accountKey = currentAccountKey();
     snapshot.summary.reviews.push_back(
-        kk::SummaryBucket{stamp - 60, 6, {1, 2, 3, 4, 5, 6}});
+        kk::SummaryBucket{stamp - 60, 8, {1, 2, 3, 4, 5, 6, 7, 8}});
     snapshot.user.username = "dev";
     snapshot.user.level = 3;
     snapshot.user.subscriptionActive = true;
