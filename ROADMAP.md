@@ -18,11 +18,11 @@ Product scope and UX live in [docs/design.md](docs/design.md),
 [docs/ux.md](docs/ux.md) and [docs/api-sync.md](docs/api-sync.md).
 
 Round 2 (branch `spec/round-2`, 2026-11-01): the fixes from the 2026-11-01
-review are tracked in [docs/spec/01-fixes.md](docs/spec/01-fixes.md). 23 of 28
+review are tracked in [docs/spec/01-fixes.md](docs/spec/01-fixes.md). 28 of 31
 are done and verified on hardware (some with the dev-only simulations in the
-wave 3 log); FIX-06, 07, 14, 20 and 24 still need the network/OTA and Wi-Fi
-upload checks listed there. FIX-07's random AP key and FIX-24 (a)/(b) have
-passed; FIX-24 (c) is partial. The rest of round 2 is specified in
+wave 3 log; FIX-29…31 on 2026-12-11). FIX-06 is in review, FIX-07 is partial
+(random AP key and AP passed; the 15-minute close not run) and FIX-24 is partial
+((a)/(b) passed; (c) partial). The rest of round 2 is specified in
 [docs/spec/README.md](docs/spec/README.md); the per-task status tables there
 are authoritative. ARCH, CFG, REV-01/02/03/04/05/06/07/08/09/10/11/12,
 LES-01…LES-06, SETUP-09, ONB-01/02, SPEED-01/02/03/04/05 and SPEED-07 have
@@ -810,7 +810,7 @@ round 2.
 | Review feedback | REV-01, REV-03 | All accepted answers, synonyms, hint line | review (2026-11-19; hardware pending) |
 | Typo policy | REV-02 | WaniKani close-answer acceptance / Strict | review (2026-11-19; hardware pending) |
 | Review options | REV-04, REV-05, REV-06, REV-07, REV-08, REV-09, REV-10, REV-11, REV-12 | Orders, wrong C/A, wrap up, auto-advance, details on wrong, back-to-back, input editing, summary list, minimal header | review (2026-11-19; auto-advance/wrap-up/C/A smokes passed) |
-| Review options (specified 2026-11-22) | REV-13, REV-14 | Mark a correct answer wrong (R13, Off by default); hide Wrap up (R14, shown by default) | REV-14 done (hardware 2026-12-10); REV-13 review (undo passed on hardware 2026-12-10; the sent `incorrect_*_answers` check needs a real review on the owner's account) |
+| Review options (specified 2026-11-22) | REV-13, REV-14 | Mark a correct answer wrong (R13, Off by default); hide Wrap up (R14, shown by default) | REV-14 done (hardware 2026-12-10); REV-13 done (undo passed on hardware 2026-12-10; the sent `incorrect_meaning_answers: 1` seen on the dev log server 2026-12-11) |
 | Pioarduino 55.03.313 (specified 2026-11-22) | MEM-03 | Arduino 3.3.13 bump, WebServer hardening, `patch_pioarduino_cache.py` check, paperdiy-reader in step | built on `spec/MEM-03-pioarduino-313` (2026-12-10: needs PlatformIO 6.2; release −4.5 KB flash, +1.3 KB static RAM); device-measured 2026-12-10: heap neutral, but each `api.wanikani.com` TLS connect takes ~0.9 s longer, so not merged |
 | State on the SD card (specified 2026-11-22) | STO-01…STO-07 | Stores, settings and credentials under `/kanikey/`, one-time LittleFS/NVS migration, no-card and card-pull paths | STO-01…04 done on the device; STO-05 review (card-pull rerun pending); STO-06 partial; STO-07 (drop LittleFS) after a release |
 | TLS root CAs per host (2026-12-10) | MEM-31 | Parse only the roots a host chains to; full-set fallback on a verify failure | done (device-checked 2026-12-10: no CA fallback; minimum free heap during a sync +17 KB) |
