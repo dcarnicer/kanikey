@@ -4355,6 +4355,7 @@ void run_devhooks_tests();
 void run_devremind_tests();
 void run_button_tests();
 void run_cadence_tests();
+void run_setup_layout_tests();
 void run_audioq_tests();
 void run_mem21_tests();
 void run_mem33_tests();
@@ -4941,6 +4942,7 @@ int main(int, char**) {
     run_devremind_tests();
     run_button_tests();
     run_cadence_tests();
+    run_setup_layout_tests();
     run_audioq_tests();
     run_mem21_tests();
     run_mem33_tests();

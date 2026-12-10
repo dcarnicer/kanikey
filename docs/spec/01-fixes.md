@@ -33,6 +33,7 @@ Every item below was found and reproduced in the 2026-11-01 review of the firmwa
 | FIX-27 | Subject cache save aborts with bad_alloc | P0 | M | none | 0a | done |
 | FIX-28 | SD card and display share one SPI bus mutex | P1 | S | none | 0b | done |
 | FIX-29 | Reading feedback cuts the labels to `Y` and `A` | P2 | S | none | 0a | done (hardware passed 2026-12-11) |
+| FIX-30 | Station-mode setup portal screen overlaps its last lines | P3 | S | none | 0b | review |
 
 ### FIX-01 — OTA cannot follow GitHub's redirect
 
@@ -937,6 +938,29 @@ flow evicts the batch first, so only the dev command is affected.
 **Acceptance.**
 - [ ] The reading CORRECT frame for 人 shows `You typed` and `Answer` in full.
 - [ ] Native feedback tests pass.
+
+### FIX-30 — Station-mode setup portal screen overlaps its last lines
+
+- **Priority:** P3
+- **Size:** S
+- **Depends on:** none
+- **Touches:** `firmware/src/app/SetupScreen.cpp`, new `firmware/src/ui/SetupLayout.h`, `firmware/test/test_wk/test_setup_layout.cpp`
+- **Settings:** none
+
+**Problem / goal.** With a saved Wi-Fi network the setup portal (dev `P`, Settings > Setup portal) runs on the station IP and draws nine rows. The last four were at y=106, 113, 121 and 128 with 8 px glyphs: the token and `Font:` rows overlapped (106..114 vs 113), and the hint at y=128 ran past the 135 px panel (found on the device 2026-12-11).
+
+**Behaviour.** Every row fits inside the panel and no two rows overlap, in both portal modes. The hint sits on the shared hint-bar row (y=125). Text is unchanged.
+
+**Design.** The row positions live in `ui/SetupLayout.h` as constants (y, height). Station rows moved up: Connected 32, SSID (font 2) 42, `Open on this network` 60, URL 69, page code (font 2) 80, token 99, message/`Font:` 108, `Rad:` 117, hint 125. The AP rows keep their old positions (they already fit).
+
+**Tests.** Native: `test_setup_layout_ap_rows_fit`, `test_setup_layout_station_rows_fit`, `test_setup_layout_station_hint_on_hint_bar` check no overlap and `y + h <= 135`. The drawing itself needs the device: `P` with a saved network, all nine rows readable.
+
+**Docs.** This entry.
+
+**Acceptance.**
+- [ ] Station portal screen shows all rows without overlap, the hint at the bottom edge.
+- [ ] AP portal screen unchanged.
+- [ ] Native tests pass.
 
 ---
 
