@@ -1855,6 +1855,10 @@ bytes: a cut UTF-8 sequence would carry into the next string through the
 display's decoder. Font2 and Font4 draw only fixed English strings and numbers
 and are unchanged.
 
+**Device check (2026-12-11):** merged through `integ/2026-12-11`. On the
+Cardputer, `cancion` was accepted for 歌 and the feedback drew `+ canción` with
+its accent (`docs/hardware.md`, 2026-12-11).
+
 ---
 
 ## 2026-12-11 — MEM-32: the Wi-Fi link follows use, not the session

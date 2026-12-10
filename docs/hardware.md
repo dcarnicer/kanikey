@@ -1316,7 +1316,16 @@ multi-line 小学生 case was not available.
 summary bucket still holds only ids 1-6 (`6 due`), so a review session
 contains six items and never offers 理由/歌 (`[cache] loaded: 8 cached
 assignments, 6 due`). `razón`/`canción` glyphs and the detail meaning line were
-not seen.
+not seen. **Rerun after the seed fix (`f3d113c`, same day, image rebuilt):**
+`C` gave `8 cached assignments, 8 due`; 歌's meaning question took `cancion`
+as CORRECT and drew `Answer song  + canción` with the accented `ó` glyph.
+devhost and the log server took the three completed synthetic items
+(`POST /v2/reviews` for 1001, 1002, 1008, all 0/0 mistakes); the session-end
+send rejoined with `fast rejoin ch 6 ok (1703 ms)`. The detail meaning line was
+not opened. Typing `konya`/`konnya` with the dev `y` command shows `no glyph` in
+a reading field because `y` sets Latin text without the kana converter; the
+check converts it (`konnya` was judged against こんや and failed, as WaniKani's
+`konnya` → こんにゃ would).
 
 **Heap points (free / largest; the main column is 3.3.11 on `e4aea64` from
 the 2026-12-10 MEM-03 table).**
@@ -1345,8 +1354,8 @@ the 2026-12-10 MEM-03 table).**
   mute behaviour was not checked.
 
 **Found (not fixed).**
-- `C` seed: the summary bucket lists ids 1-6 only, so the Latin-1 items 1007 and
-  1008 are never due (see above).
+- `C` seed: the summary bucket listed ids 1-6 only, so the Latin-1 items 1007 and
+  1008 were never due (fixed in `f3d113c`).
 - After `X`, `K s` does nothing visible (no sync starts); Enter on the resulting
   `Sync failed` screen starts the sync (seen on both images).
 - A dev `p` screenshot taken while a manual sync holds the canvas never
@@ -1361,7 +1370,7 @@ the 2026-12-10 MEM-03 table).**
 | MEM-22 | partial: detail released (+24 KB), card read (`from batch file`), no repeat, heap returns, lessons pages show; the v14 refusal line was not captured |
 | MEM-32 | partial: idle off 60/30 s, rejoin and fast rejoin (1.7 s), send after idle off, portal keeps the link pass; `off before light sleep` not run |
 | FIX-29 | pass for the reading CORRECT and meaning NOT QUITE frames; 小学生 case not run |
-| Latin-1 | not run (seed bug) |
+| Latin-1 | pass after the seed fix: `cancion` accepted, `canción` drawn with its accent |
 
 **Not run.** SPEED-01 `Every 5`, SPEED-02/03/04 and SPEED-05 re-runs (the
 boot sync logged `session close after 38 requests`; no new timing taken).

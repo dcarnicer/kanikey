@@ -32,7 +32,7 @@ Every item below was found and reproduced in the 2026-11-01 review of the firmwa
 | FIX-26 | Cache store: noisy error log and rename order | P3 | S | none | 0a | done |
 | FIX-27 | Subject cache save aborts with bad_alloc | P0 | M | none | 0a | done |
 | FIX-28 | SD card and display share one SPI bus mutex | P1 | S | none | 0b | done |
-| FIX-29 | Reading feedback cuts the labels to `Y` and `A` | P2 | S | none | 0a | review |
+| FIX-29 | Reading feedback cuts the labels to `Y` and `A` | P2 | S | none | 0a | done (hardware passed 2026-12-11) |
 
 ### FIX-01 — OTA cannot follow GitHub's redirect
 
