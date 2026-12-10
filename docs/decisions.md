@@ -1853,10 +1853,13 @@ practice and critical-list fetches call `wifiEnsure()`, and the journal's
 "answered offline".
 
 **Why not "keep it up for the whole review":** on the 2026-12-10 device runs the
-STA link costs ~51 KB of free heap (188,420 to 137,504 at `wifi begin`) and a
-review question with the link off has 86-92 KB free and a 32-39 KB largest
-block. A link kept for a 20-minute review would leave ~40 KB, short of a TLS
-handshake plus the summary send. A rejoin costs about 3.5 s (join ~2.3 s, TLS
+STA link costs ~51 KB of free heap (188,420 to 137,504 at `wifi begin`). Those
+runs kept the link up after the sync (nothing turned it off then), and a review
+question had 86-92 KB free with a 32-39 KB largest block, a clip 46-51 KB free.
+So a review fits with the link up, but the radio keeps ~51 KB and its power
+draw for the whole session while it is used only for the sends. Dropping it
+when idle gives that heap back to the clip and the batch, and saves battery.
+A rejoin costs about 3.5 s (join ~2.3 s, TLS
 ~1.2 s), paid once per burst of use, so the timeouts only need to bridge the
 gaps inside one burst: a sync, its clip drain and the next action on Home
 (60 s), and the send loop of a review (30 s; the Immediately policy sends every
