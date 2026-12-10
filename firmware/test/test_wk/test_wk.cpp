@@ -19,6 +19,7 @@
 #include "wk/HelpTable.h"
 #include "wk/HttpRetry.h"
 #include "wk/Outbox.h"
+#include "wk/PauseRows.h"
 #include "wk/Practice.h"
 #include "wk/Journal.h"
 #include "wk/Json.h"
@@ -3594,7 +3595,7 @@ static void test_settings_registry_ids() {
     size_t count = 0;
     const SettingDef* all = settingsAll(&count);
     TEST_ASSERT_NOT_NULL(all);
-    TEST_ASSERT_EQUAL(48, static_cast<int>(count));
+    TEST_ASSERT_EQUAL(49, static_cast<int>(count));
     for (size_t i = 0; i < count; ++i) {
         const SettingDef& def = all[i];
         TEST_ASSERT_NOT_NULL(def.id);
@@ -3715,7 +3716,7 @@ static void test_settings_sections() {
         const char* name;
         int expected;
     } kSections[] = {
-        {"Reviews", 12},          {"Lessons", 6},
+        {"Reviews", 13},          {"Lessons", 6},
         {"Study", 5},             {"Sync & data", 6},
         {"Display & power", 6},   {"Reminders & sound", 7},
         {"Account", 3},           {"System", 3},
@@ -3726,7 +3727,7 @@ static void test_settings_sections() {
         TEST_ASSERT_EQUAL_INT(section.expected, static_cast<int>(found));
         total += found;
     }
-    TEST_ASSERT_EQUAL(48, static_cast<int>(total));
+    TEST_ASSERT_EQUAL(49, static_cast<int>(total));
     TEST_ASSERT_EQUAL(2, static_cast<int>(settingsInSection("Display & power", out, 2)));
     TEST_ASSERT_EQUAL_STRING("P1", out[0]->id);
     TEST_ASSERT_EQUAL_STRING("P2", out[1]->id);
@@ -3737,8 +3738,8 @@ static void test_settings_cache() {
     SettingsCache cache;
     cache.load(settingsTestReader, nullptr);
     TEST_ASSERT_TRUE(cache.loaded());
-    TEST_ASSERT_EQUAL(39, static_cast<int>(cache.size()));
-    TEST_ASSERT_EQUAL(39, gSettingsLoadCalls);
+    TEST_ASSERT_EQUAL(40, static_cast<int>(cache.size()));
+    TEST_ASSERT_EQUAL(40, gSettingsLoadCalls);
 
     int value = 0;
     TEST_ASSERT_TRUE(cache.get("bright", &value));
@@ -3754,7 +3755,7 @@ static void test_settings_cache() {
     TEST_ASSERT_TRUE(cache.get("bright", &value));
     TEST_ASSERT_EQUAL_INT(64, value);
     TEST_ASSERT_FALSE(cache.set("bright", 64));
-    TEST_ASSERT_EQUAL(39, gSettingsLoadCalls);  // get/set never reload
+    TEST_ASSERT_EQUAL(40, gSettingsLoadCalls);  // get/set never reload
 
     SettingsCache defaults;
     defaults.load();
@@ -3797,6 +3798,51 @@ static void test_settings_value_labels() {
     TEST_ASSERT_EQUAL_STRING("08:00", buf);
 }
 
+// REV-14: the pause menu rows and R14 (`rv.nowrap`).
+static void test_pause_rows_default_has_wrap_up() {
+    kk::PauseRow rows[4];
+    const size_t count = kk::pauseRows(true, rows);
+    TEST_ASSERT_EQUAL(4, static_cast<int>(count));
+    TEST_ASSERT_TRUE(rows[0] == kk::PauseRow::Continue);
+    TEST_ASSERT_TRUE(rows[1] == kk::PauseRow::WrapUp);
+    TEST_ASSERT_TRUE(rows[2] == kk::PauseRow::EndSession);
+    TEST_ASSERT_TRUE(rows[3] == kk::PauseRow::Settings);
+}
+
+static void test_pause_rows_hidden_drops_wrap_up() {
+    kk::PauseRow rows[4];
+    const size_t count = kk::pauseRows(false, rows);
+    TEST_ASSERT_EQUAL(3, static_cast<int>(count));
+    TEST_ASSERT_TRUE(rows[0] == kk::PauseRow::Continue);
+    TEST_ASSERT_TRUE(rows[1] == kk::PauseRow::EndSession);
+    TEST_ASSERT_TRUE(rows[2] == kk::PauseRow::Settings);
+}
+
+static void test_pause_rows_count_wraps() {
+    // Up from the first row and Down from the last wrap over the drawn count.
+    TEST_ASSERT_EQUAL(3, static_cast<int>(kk::pauseNextIndex(0, 4, false)));
+    TEST_ASSERT_EQUAL(0, static_cast<int>(kk::pauseNextIndex(3, 4, true)));
+    TEST_ASSERT_EQUAL(1, static_cast<int>(kk::pauseNextIndex(0, 4, true)));
+    TEST_ASSERT_EQUAL(2, static_cast<int>(kk::pauseNextIndex(3, 4, false)));
+    TEST_ASSERT_EQUAL(2, static_cast<int>(kk::pauseNextIndex(0, 3, false)));
+    TEST_ASSERT_EQUAL(0, static_cast<int>(kk::pauseNextIndex(2, 3, true)));
+    // A stale index past the end of a shorter list starts from the top.
+    TEST_ASSERT_EQUAL(1, static_cast<int>(kk::pauseNextIndex(3, 3, true)));
+    TEST_ASSERT_EQUAL(0, static_cast<int>(kk::pauseNextIndex(0, 0, true)));
+}
+
+static void test_settings_nowrap_default_shown() {
+    const SettingDef* def = settingById("R14");
+    TEST_ASSERT_NOT_NULL(def);
+    TEST_ASSERT_EQUAL_STRING("rv.nowrap", def->nvsKey);
+    TEST_ASSERT_EQUAL_INT(0, def->defaultValue);
+    char value[24];
+    settingValueLabel(*def, def->defaultValue, value, sizeof value);
+    TEST_ASSERT_EQUAL_STRING("Shown", value);
+    settingValueLabel(*def, 1, value, sizeof value);
+    TEST_ASSERT_EQUAL_STRING("Hidden", value);
+}
+
 static void test_settings_keys_unique_and_short() {
     size_t count = 0;
     const SettingDef* all = settingsAll(&count);
@@ -3816,7 +3862,7 @@ static void test_settings_keys_unique_and_short() {
             if (all[j].nvsKey)
                 TEST_ASSERT_TRUE(std::strcmp(def.nvsKey, all[j].nvsKey) != 0);
     }
-    TEST_ASSERT_EQUAL(39, keyed);
+    TEST_ASSERT_EQUAL(40, keyed);
     TEST_ASSERT_EQUAL(keyed, settingsKeyedCount());
 }
 
@@ -3834,6 +3880,7 @@ static void test_settings_registry_keys_and_defaults() {
         {"R7", "rv.wrong", 0},          {"R8", "rv.advance", 0},
         {"R9", "rv.details", 0},        {"R10", "rv.header", 0},
         {"R11", "rv.critical", 0},      {"R12", "rv.submit", 0},
+        {"R14", "rv.nowrap", 0},
         {"L1", "lessonsz", 5},          {"L2", "ls.order", 0},
         {"L3", "ls.quiz", 1},           {"L4", "ls.appr", 0},
         {"L5", "ls.due", 0},            {"L6", "ls.daily", 0},
@@ -3850,7 +3897,7 @@ static void test_settings_registry_keys_and_defaults() {
         {"M7", "rm.voice", 0},
     };
     const int expectedCount = static_cast<int>(sizeof kExpected / sizeof kExpected[0]);
-    TEST_ASSERT_EQUAL(39, expectedCount);
+    TEST_ASSERT_EQUAL(40, expectedCount);
     TEST_ASSERT_EQUAL(expectedCount, settingsKeyedCount());
     for (const Expected& expected : kExpected) {
         const SettingDef* def = settingById(expected.id);
@@ -3892,8 +3939,8 @@ static void test_settings_sections_cover_every_entry() {
         TEST_ASSERT_GREATER_THAN(0, static_cast<int>(found));
         total += found;
     }
-    TEST_ASSERT_EQUAL(48, static_cast<int>(total));
-    TEST_ASSERT_EQUAL(12, static_cast<int>(settingsInSection("Reviews", out, 16)));
+    TEST_ASSERT_EQUAL(49, static_cast<int>(total));
+    TEST_ASSERT_EQUAL(13, static_cast<int>(settingsInSection("Reviews", out, 16)));
 }
 
 static void test_settings_review_defaults_match_wanikani() {
@@ -3908,6 +3955,7 @@ static void test_settings_review_defaults_match_wanikani() {
         {"R7", "Off"},           {"R8", "Off"},
         {"R9", "Off"},           {"R10", "SRS+accuracy"},
         {"R11", "Off"},          {"R12", "At session end"},
+        {"R14", "Shown"},
     };
     char value[24];
     for (const Expected& expected : kExpected) {
@@ -4767,6 +4815,10 @@ int main(int, char**) {
     RUN_TEST(test_settings_cycle_next_prev_wraps);
     RUN_TEST(test_settings_meaning_first_migration);
     RUN_TEST(test_settings_help_fits_one_line);
+    RUN_TEST(test_pause_rows_default_has_wrap_up);
+    RUN_TEST(test_pause_rows_hidden_drops_wrap_up);
+    RUN_TEST(test_pause_rows_count_wraps);
+    RUN_TEST(test_settings_nowrap_default_shown);
     RUN_TEST(test_settings_actions_have_no_key);
     RUN_TEST(test_wifi_scan_list_filters_24ghz_and_dedupes);
     RUN_TEST(test_wifi_scan_list_sorts_and_caps);

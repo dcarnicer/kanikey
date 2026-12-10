@@ -17,6 +17,8 @@ struct PauseView {
     int selectedIndex = 0;
     unsigned completed = 0;
     unsigned total = 0;
+    // REV-14: R14 `rv.nowrap`; false drops the Wrap up row.
+    bool wrapUpShown = true;
 };
 
 struct LowBatteryView {

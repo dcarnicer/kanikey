@@ -6,6 +6,7 @@
 
 #include "app/ButtonHint.h"
 #include "ui/UiFont.h"
+#include "wk/PauseRows.h"
 
 namespace kk::app {
 
@@ -27,17 +28,26 @@ void drawPauseScreen(lgfx::LovyanGFX& d, const PauseView& view) {
     d.drawString(progress, 232, 5);
     d.setTextDatum(lgfx::top_left);
 
-    static const char* kRows[] = {"Continue", "Wrap up", "End session", "Settings"};
-    for (int i = 0; i < 4; ++i) {
-        const int y = 40 + i * 20;
-        if (i == view.selectedIndex) {
+    // REV-14: the same row list the key handling uses (kk::pauseRows).
+    kk::PauseRow rows[4];
+    const size_t count = kk::pauseRows(view.wrapUpShown, rows);
+    for (size_t i = 0; i < count; ++i) {
+        const int y = 40 + static_cast<int>(i) * 20;
+        const bool selected = static_cast<int>(i) == view.selectedIndex;
+        if (selected) {
             d.fillRect(4, y - 2, 232, 16, ui::kSurfaceHi);
             d.fillRect(4, y - 2, 2, 16, ui::kAccent);
         }
+        const char* label = "Continue";
+        switch (rows[i]) {
+            case kk::PauseRow::Continue: label = "Continue"; break;
+            case kk::PauseRow::WrapUp: label = "Wrap up"; break;
+            case kk::PauseRow::EndSession: label = "End session"; break;
+            case kk::PauseRow::Settings: label = "Settings"; break;
+        }
         ui::applyFont(d, ui::UiFont::Base);
-        d.setTextColor(i == view.selectedIndex ? ui::kText : ui::kDim,
-                       i == view.selectedIndex ? ui::kSurfaceHi : ui::kBg);
-        d.drawString(kRows[i], 12, y);
+        d.setTextColor(selected ? ui::kText : ui::kDim, selected ? ui::kSurfaceHi : ui::kBg);
+        d.drawString(label, 12, y);
     }
     ui::applyFont(d, ui::UiFont::Small);
     d.setTextColor(ui::kFaint, ui::kBg);

@@ -17,7 +17,7 @@ These fourteen tasks turn the review session into a configurable, WaniKani-faith
 | REV-11 | Richer session summary | P2 | M | ARCH-01, SPEED-01 | 2 | review (2026-11-19: merged; hardware pending) |
 | REV-12 | Minimal header | P3 | S | ARCH-01, ARCH-02 | 2 | review (2026-11-19: merged; hardware pending) |
 | REV-13 | Mark a correct answer wrong | P3 | M | REV-04, ARCH-01, ARCH-02 | 2 | todo (2026-11-22) |
-| REV-14 | Hide Wrap up | P3 | S | REV-05, ARCH-02 | 2 | todo (2026-11-22) |
+| REV-14 | Hide Wrap up | P3 | S | REV-05, ARCH-02 | 2 | review (2026-12-10: code + native tests; hardware pending) |
 
 **Implementation (2026-11-19).** REV-01/03 are merged: feedback lists every
 accepted meaning/reading (kanji readings grouped by type) with synonyms faint

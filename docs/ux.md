@@ -702,7 +702,10 @@ notices are separate screens that also keep the device awake.
 - If the answer is long, the text scrolls horizontally; the caret stays
   visible. It doesn't wrap to two lines so as not to change the height.
 - `Esc` in a review opens `Pause` (Continue / Wrap up / End session /
-  Settings). `Wrap up` keeps the current item plus queued items with one part
+  Settings). REV-14: R14 `Wrap up in pause` (`rv.nowrap`, Shown default /
+  Hidden) removes the Wrap up row; Hidden shows Continue / End session /
+  Settings, Up and Down wrap over the drawn rows, and the setting applies from
+  the next pause. `Wrap up` keeps the current item plus queued items with one part
   already done, drops untouched items, and shows `WRAP UP N` with the pruned
   counter/bar; choosing it again is harmless and the summary opens after the
   last kept item. `Esc` closes Pause and continues. **Hardware pending:** the
