@@ -50,7 +50,8 @@ Every task must respect these. A task that cannot should stop and report why.
   (32,400 B) is released around each request (`gFreeCanvasForRequest`) for that
   reason. New features must not keep large buffers alive across network calls.
 - Flash: since 2026-11-20 the app slot is 3,145,728 B (8 MB table; it was
-  1,835,008 B) and the release image is 1,664,816 B (52.9%). Budget for this
+  1,835,008 B) and the release image was 1,664,816 B (52.9%); on 2026-12-10
+  it is 1,816,543 B (57.7%). Budget for this
   whole round: **≤ 250 KB** of extra flash. Any task
   adding a library must state its flash and RAM cost.
 - Display 240×135, RGB332 canvas. Colours come from `firmware/src/ui/Theme.h`;
@@ -68,8 +69,10 @@ Every task must respect these. A task that cannot should stop and report why.
 - The bottom hint bar names the keys that work on that screen (ux.md §1.3).
   Hidden shortcuts are allowed only when the hint bar has no room, and then
   they must be listed in the screen's help (`?`, see CFG-04).
-- Settings are stored in NVS through `platform/DeviceSettings`. NVS keys are at
-  most 15 characters. Writes happen only when the user changes a value.
+- Settings are stored in `/kanikey/settings.json` on the SD card through
+  `platform/DeviceSettings` (STO-02; NVS before 2026-11-22). Keys stay at most
+  15 characters, as the NVS keys were. Writes happen only when the user changes
+  a value.
 
 **Code rules**
 
@@ -112,6 +115,7 @@ Every task must respect these. A task that cannot should stop and report why.
 | [07-stats.md](07-stats.md) | STATS | 4 | Forecast, history, streak and progress screens |
 | [08-reminders-audio.md](08-reminders-audio.md) | REM, AUD | 6 | Device-local reminders and vocabulary audio |
 | [09-docs-onboarding.md](09-docs-onboarding.md) | DOC, ONB | 8 | Mockups, docs alignment and easier pack setup |
+| [10-bluetooth-paperdiy.md](10-bluetooth-paperdiy.md) | BT, PD | 9 | BLE keyboard spike and probe (NimBLE, `cardputer-adv-bt` dev env), source-neutral key seam, PaperDIY board, e-paper, two-button UI and sync cadence |
 | [11-flash-headroom.md](11-flash-headroom.md) | FLASH | 3 | Flash attribution, behaviour-neutral trims (sscanf applied, −9,708 B) and the 8 MB partition proposal with its SD migration |
 | [12-memory.md](12-memory.md) | MEM | 21 | RAM headroom: measured budget (Wi-Fi 53 KB, batch 58 KB, TLS 2 × 16.7 KB), the Arduino 3 migration and `custom_sdkconfig`, quick code wins, batch structure and network behaviour |
 | [13-sd-storage.md](13-sd-storage.md) | STO | 7 | All working state on the microSD card, CrossPoint-style: stores, settings and credentials under `/kanikey/`, a one-time migration from LittleFS/NVS, and the no-card and card-removal paths |

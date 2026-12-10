@@ -1,8 +1,18 @@
 # KaniKey roadmap
 
-Status snapshot: **2026-11-19**. This is the working backlog after the offline
+Status snapshot: **2026-12-10** (the hardware-pass text below is from
+2026-11-19/23 unless dated). This is the working backlog after the offline
 cache, the `efontJA_16` removal and the first full v1 hardware pass landed, not
-the original product plan. Product scope and UX live in [docs/design.md](docs/design.md),
+the original product plan.
+
+Since 2026-11-20: v0.2.0 shipped; the firmware moved to Arduino-ESP32 3.3.11
+with a memory-tuned core (MEM-01/02, the MEM-1x quick wins, MEM-20/21/30/33);
+all working state, settings and credentials moved to the SD card under
+`/kanikey/` with a one-time migration (STO-01…STO-05, device-checked except
+the STO-05 card-pull rerun); and on 2026-12-10 REV-13 (mark a correct answer
+wrong), REV-14 (hide Wrap up), MEM-31 (per-host root CA subsets) and the
+BT-01 NimBLE probe env landed on main. MEM-03 (pioarduino 55.03.313) is built
+on its branch and waits for a device measurement. Product scope and UX live in [docs/design.md](docs/design.md),
 [docs/ux.md](docs/ux.md) and [docs/api-sync.md](docs/api-sync.md).
 
 Round 2 (branch `spec/round-2`, 2026-11-01): the fixes from the 2026-11-01
@@ -38,7 +48,7 @@ Working on hardware:
   `reviews_presentation_order` (`shuffled` or `lower_levels_first`); the local
   `First question` setting picks meaning, reading or random per item (random
   by default, as WaniKani).
-- `POST /v2/reviews` with a persistent LittleFS outbox. The real-account path
+- `POST /v2/reviews` with a persistent outbox (on the SD card since STO-01). The real-account path
   online fetch → Wi-Fi off → review → reconnect → 201 is verified; the
   deliberate offline reboot and a cached review session were verified on
   2026-11-19.
@@ -112,9 +122,11 @@ Working on hardware:
   verified on hardware on 2026-10-28; a radical-only lesson still needs a
   low-level account.
 - Offline cache: Home counts, the user and the cached review batch are
-  restored at boot without network. Assignments live in LittleFS
-  (`/state/cache.bin`), subjects on SD (`/kanikey/cache/subjects.bin`), with
-  version, token fingerprint, CRC32 and `.bak` recovery. Completed reviews are
+  restored at boot without network. Since STO (2026-11-22) every store lives
+  on the card under `/kanikey/` (the assignment snapshot, outbox, journal and
+  the subjects in `/kanikey/cache/subjects.bin`), with version, token
+  fingerprint, CRC32 and `.bak` recovery; a one-time migration moved the old
+  LittleFS/NVS state. Completed reviews are
   pruned from the cache and stay in the outbox.
 - Setup portal: first boot brings up a WPA2 `KaniKey-XXXX` access point with
   the password on screen. The phone saves the home Wi-Fi; the device joins it
@@ -124,15 +136,16 @@ Working on hardware:
   The normal first sync afterwards may flush the existing outbox.
 - Pause and settings: `Esc` in a review opens Continue / End session /
   Settings; `Esc` from Home opens Settings and `S` starts the same manual sync
-  as Settings › `Sync now`. Settings is the eight-section, 48-row registry menu
+  as Settings › `Sync now`. Settings is the eight-section, 50-row registry menu
   (review, lesson, study, sync, display, reminder and account options plus
-  `Reset settings`); values persist in NVS. About shows version, build, pack,
+  `Reset settings`); values persist in `/kanikey/settings.json` and the token
+  and Wi-Fi in `/kanikey/credentials.json` (STO-02/03). About shows version, build, pack,
   cache, last sync, Wi-Fi, token state, zone and heap.
 - User-facing boot states for missing SD/pack, token or Wi-Fi and sync
   failures, with `Enter` retry. The M0 debug screen is dev-build only.
 - 8-bit RGB332 canvas (32.4 KB), static 32 KB HTTP body buffer, dim/blank/deep
   sleep, screenshot capture.
-- 554 native tests and the `cardputer-adv` build run in GitHub Actions alongside
+- 759 native tests (2026-12-10) and the `cardputer-adv` and `-dev` builds run in GitHub Actions alongside
   gitleaks on pushes to `main` and on pull requests; the release workflow adds
   the manifest tests and a tag-driven GitHub release.
 - OTA uses the second 3 MiB slot (8 MB table, 2026-11-20) with a size/SHA-256
@@ -141,7 +154,12 @@ Working on hardware:
 Released **v0.2.0** on 2026-11-20 (`docs/releases/v0.2.0.md`); OTA from
 GitHub verified on the device.
 
-Last recorded build (FLASH-03 8 MB table, release log level 0, 2026-11-20; the
+Build on 2026-12-10 (main, Arduino 3.3.11 tuned core): **release 1,816,543 B
+/ 3,145,728 B (57.7%)**, static RAM 96,708 B (29.5%); **dev 1,908,063 B
+(60.7%)**, 97,028 B; **BT probe `cardputer-adv-bt` 2,123,503 B (67.5%)**,
+104,292 B.
+
+Earlier record (FLASH-03 8 MB table, release log level 0, 2026-11-20; the
 basis is the 3,145,728 B slot): **release 1,664,373 B / 3,145,728 B (52.9%)**
 (was 1,702,545 B of 1,835,008 B, 92.8%), **dev 1,735,633 B (55.2%)**,
 **badapi 1,728,969 B (55.0%)**, static RAM 105,536 B release and 105,912 B dev
@@ -790,8 +808,10 @@ round 2.
 | Review feedback | REV-01, REV-03 | All accepted answers, synonyms, hint line | review (2026-11-19; hardware pending) |
 | Typo policy | REV-02 | WaniKani close-answer acceptance / Strict | review (2026-11-19; hardware pending) |
 | Review options | REV-04, REV-05, REV-06, REV-07, REV-08, REV-09, REV-10, REV-11, REV-12 | Orders, wrong C/A, wrap up, auto-advance, details on wrong, back-to-back, input editing, summary list, minimal header | review (2026-11-19; auto-advance/wrap-up/C/A smokes passed) |
-| Review options (specified 2026-11-22) | REV-13, REV-14 | Mark a correct answer wrong (R13, Off by default); hide Wrap up (R14, shown by default) | REV-13 review (2026-11-23); REV-14 todo |
-| Pioarduino 55.03.313 (specified 2026-11-22) | MEM-03 | Arduino 3.3.13 bump, WebServer hardening, `patch_pioarduino_cache.py` check, paperdiy-reader in step | todo |
+| Review options (specified 2026-11-22) | REV-13, REV-14 | Mark a correct answer wrong (R13, Off by default); hide Wrap up (R14, shown by default) | review (REV-13 2026-11-23, REV-14 2026-12-10; both on main 2026-12-10; hardware pending) |
+| Pioarduino 55.03.313 (specified 2026-11-22) | MEM-03 | Arduino 3.3.13 bump, WebServer hardening, `patch_pioarduino_cache.py` check, paperdiy-reader in step | built on `spec/MEM-03-pioarduino-313` (2026-12-10: needs PlatformIO 6.2; release −4.5 KB flash, +1.3 KB static RAM); not merged until the device heap points are measured |
+| State on the SD card (specified 2026-11-22) | STO-01…STO-07 | Stores, settings and credentials under `/kanikey/`, one-time LittleFS/NVS migration, no-card and card-pull paths | STO-01…04 done on the device; STO-05 review (card-pull rerun pending); STO-06 partial; STO-07 (drop LittleFS) after a release |
+| TLS root CAs per host (2026-12-10) | MEM-31 | Parse only the roots a host chains to; full-set fallback on a verify failure | done (host build); device heap marks pending |
 | Visual pack split | ONB-01, ONB-02 | Font/radical v2 packs, portal download/upload | review (2026-11-19; portal hardware pending) |
 | Submission policy | SPEED-01 | At session end / Every 5 / Immediately, summary send loop | review (2026-11-19; hardware pending) |
 | Light sleep | SPEED-06 | P5/P6 light sleep, timer/key wake, review deadline | review (2026-11-19; timer wake smoke, measurements pending) |
@@ -806,9 +826,10 @@ REM/AUD, ONB (pack and setup) and DOC (this documentation pass). ARCH-01/02 are
 merged and CFG-01/02/03/04, REV-01/02/03/04/05/06/07/08/09/10/11/12,
 LES-01…LES-06, SETUP-09, ONB-01/02 and SPEED-01/02/03/04/05/07 are in review. The
 eight-section Settings menu replaces the flat list; the registry now has 48
-rows after the Account › Wi-Fi action. Main has 554 native tests and builds at
-1,702,545 B (92.8%) release / 1,735,633 B (94.6%) dev; PaperDIY 1,730,945 B of
-6,291,456. No round-2 task is
+rows after the Account › Wi-Fi action; R13 and R14 made it 50 on 2026-12-10.
+Main has 759 native tests and builds at 1,816,543 B (57.7%) release /
+1,908,063 B (60.7%) dev (2026-12-10); PaperDIY was 1,730,945 B of 6,291,456 on
+2026-11-20. No round-2 task is
 claimed as done
 here beyond the spec status above.
 
@@ -823,7 +844,7 @@ BT-01 is a go/no-go spike before any library or stack is merged.
 
 | ID | Title | Priority | Size | Depends on | Status |
 |---|---|---|---|---|---|
-| BT-01 | Spike: BLE HID host on the S3 | P3 | M | none | review (2026-11-20: conditional go on NimBLE; hardware pairing/heap pending) |
+| BT-01 | Spike: BLE HID host on the S3 | P3 | M | none | review (2026-11-20: conditional go on NimBLE; 2026-12-10: probe B built as the `cardputer-adv-bt` dev env with `bt` console commands; hardware pairing/heap pending) |
 | BT-02 | Source-neutral key input | P3 | M | BT-01 | review (2026-11-20: seam + HID mapping merged; BLE transport gated) |
 | BT-03 | Pairing, settings and status | P3 | M | BT-02 | todo |
 | BT-04 | Coexistence, power and hardware pass | P3 | M | BT-03 | todo |
