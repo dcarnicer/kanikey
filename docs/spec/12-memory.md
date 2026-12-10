@@ -60,14 +60,21 @@ what pays for the move.
 
 ### 2.4 MEM-02 on the device (2026-11-20, dev image, M)
 
-| Point | MEM-01 (prebuilt core) | MEM-02 (tuned core) |
-|---|---:|---:|
-| Boot heap, before SD | 179,512 free / 122,868 largest | 186,160 / 131,060 |
-| SD mount | −26,104 B | −8,184 B |
-| One TLS connection (first request, before → after) | 114,572 → 71,816 (−42.8 KB) | 108,588 → 78,584 (−30.0 KB) |
-| Home after the boot sync | 80,972 / 31,732 | **108,008 / 61,428** |
-| Review question, batch from the card, Wi-Fi up | ~37 KB / 21.5 KB | **49,180 / 23,540** |
-| Home after End session and the clip drain | — | 107,268 / 59,380 |
+| Point | MEM-01 (prebuilt core) | MEM-02 (tuned core) | main 2026-12-10 |
+|---|---:|---:|---:|
+| Boot heap, before SD | 179,512 free / 122,868 largest | 186,160 / 131,060 | 210,076 / 163,828 |
+| SD mount | −26,104 B | −8,184 B | −8,700 B |
+| One TLS connection (first request, before → after) | 114,572 → 71,816 (−42.8 KB) | 108,588 → 78,584 (−30.0 KB) | 133,196 → 103,096 (−30.1 KB) |
+| Home after the boot sync | 80,972 / 31,732 | **108,008 / 61,428** | 127,612 / 49,140 |
+| Review question, batch from the card, Wi-Fi up | ~37 KB / 21.5 KB | **49,180 / 23,540** | 86,168 / 32,756 (Wi-Fi off) |
+| Home after End session and the clip drain | — | 107,268 / 59,380 | 126,060 / 32,756 |
+
+The 2026-12-10 column is main `e4aea64` (MEM-20, Track B, MEM-21/30/31/33 on top
+of MEM-02), measured on the real account with a manual full sync instead of
+the boot sync; the review point had Wi-Fi off, so it is not the same condition
+as the older columns. Details in `docs/hardware.md`, 2026-12-10 (MEM-03
+table, 3.3.11 column). The largest block in a review (32–39 KB) is still under
+the §4 target of 40 KB, which is why MEM-22 goes ahead.
 
 The runtime gain is about 27 KB on Home and 12 KB in a review, and the largest
 block on Home doubles. A clip (39.8 KB free, 20.3 KB block) now fits in a review
@@ -281,7 +288,7 @@ or over 2 KB. `h` after a lesson fetch and an OTA check is the proof for 16 KB.
 
 | ID | Task | Saving | Risk |
 |---|---|---|---|
-| MEM-20 | **Implemented 2026-11-20; not yet device-measured (§2.4 to add).** **Components out of the review batch.** Each component is a fixed 48 B `SubjectRef` (id, type, 12 B characters, 28 B meaning; `wk/SubjectRef.*`, no heap) in `ReviewBatch::components`, instead of a full `Subject`. Fresh fetch: components are fetched in pages of 3 and converted per page, and the reviewed subjects reserve at their id count (20 × 384 B); the 11.1 KB and 18.8 KB array requests are gone. KKCS v14 appends the records after the subjects. The Tab components page reads the full subject if the session has one, else the record. | Estimated ~17.5 KB resident (19 KB less 1.4 KB of records); largest request under TLS 18.8 → 7.7 KB (the 20-subject array); component requests 11.1 KB → 1.4 KB. | med |
+| MEM-20 | **Done 2026-11-20; device-measured with the rest of main on 2026-12-10 (§2.4, last column).** **Components out of the review batch.** Each component is a fixed 48 B `SubjectRef` (id, type, 12 B characters, 28 B meaning; `wk/SubjectRef.*`, no heap) in `ReviewBatch::components`, instead of a full `Subject`. Fresh fetch: components are fetched in pages of 3 and converted per page, and the reviewed subjects reserve at their id count (20 × 384 B); the 11.1 KB and 18.8 KB array requests are gone. KKCS v14 appends the records after the subjects. The Tab components page reads the full subject if the session has one, else the record. | Estimated ~17.5 KB resident (19 KB less 1.4 KB of records); largest request under TLS 18.8 → 7.7 KB (the 20-subject array); component requests 11.1 KB → 1.4 KB. | med |
 | MEM-21 | **Done (host build); device 2026-11-22: a manual sync logged `[critical] page 1: 8 statistics (complete)`; this account cannot reach a truncated page (native tests only).** `wk/StudyMaterial.cpp`, `wk/ReviewStatistics.cpp`: `parseStudyMaterialsStream`, `parseReviewStatisticsStream` (a record counts once it closes; `pages.next_url` seen anywhere; a body cut mid-record keeps its complete records); `platform/WkJson.*`: `wkGetStudyMaterialsRetry`, `wkGetReviewStatisticsRetry(…, acceptPartial)`. `fetchCriticalStatistics` continues a truncated page after its last complete id, without retrying it; the 10-request cap is logged. The `reserve` parameter already exists as `wkGetSubjectsRetry(…, reserveHint)` (MEM-18), so nothing was added for it. | 15–25 KB peak per page; ~100 blocks | med |
 | MEM-22 | Detail-only fields (mnemonics, context sentences, parts of speech, related ids) loaded when the Tab/lesson card opens, from an offset table in `subjects.bin` (v14) or the subject catalog; `Subject` 384 → 276 B. | ~12 KB + 108 B × N | high |
 | MEM-23 | Smaller `gBodyBuffer` (32 KB static): every JSON page parsed in streaming from the socket, so the body buffer shrinks to a few KB. Needs MEM-21 and response-size data first (log the largest bodies). | up to ~28 KB static | high |
