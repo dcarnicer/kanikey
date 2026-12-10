@@ -18,10 +18,11 @@ Product scope and UX live in [docs/design.md](docs/design.md),
 [docs/ux.md](docs/ux.md) and [docs/api-sync.md](docs/api-sync.md).
 
 Round 2 (branch `spec/round-2`, 2026-11-01): the fixes from the 2026-11-01
-review are tracked in [docs/spec/01-fixes.md](docs/spec/01-fixes.md). 28 of 31
+review are tracked in [docs/spec/01-fixes.md](docs/spec/01-fixes.md). 29 of 31
 are done and verified on hardware (some with the dev-only simulations in the
-wave 3 log; FIX-29…31 on 2026-12-11). FIX-06 is in review, FIX-07 is partial
-(random AP key and AP passed; the 15-minute close not run) and FIX-24 is partial
+wave 3 log; FIX-06 against the slow server on 2026-11-20; FIX-29…31 on
+2026-12-11). FIX-07 is partial (random AP key and AP passed; the 15-minute
+close not run) and FIX-24 is partial
 ((a)/(b) passed; (c) partial). The rest of round 2 is specified in
 [docs/spec/README.md](docs/spec/README.md); the per-task status tables there
 are authoritative. ARCH, CFG, REV-01/02/03/04/05/06/07/08/09/10/11/12,

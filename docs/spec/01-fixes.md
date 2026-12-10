@@ -9,7 +9,7 @@ Every item below was found and reproduced in the 2026-11-01 review of the firmwa
 | FIX-03 | A warning reveals the answer and allows a free retry | P0 | M | none | 0b | done |
 | FIX-04 | Kanji readings are judged the opposite way from WaniKani | P1 | S | none | 0a | done |
 | FIX-05 | The "n" hint makes users fail | P1 | S | none | 0a | done |
-| FIX-06 | Real HTTP read timeout is 1 s | P1 | S | none | 0a | review |
+| FIX-06 | Real HTTP read timeout is 1 s | P1 | S | none | 0a | done (hardware passed 2026-11-20) |
 | FIX-07 | Setup AP password derivable from the beacon | P1 | S | none | 0a | partial (key + AP passed; 15-min close not run) |
 | FIX-08 | Review batches are capped at 20 and always the same items | P1 | M | none | 0a+0b | done |
 | FIX-09 | After a wrong first part, the failed part is asked again immediately | P1 | S | none | 0a | done |
@@ -203,10 +203,10 @@ Every item below was found and reproduced in the 2026-11-01 review of the firmwa
 **Docs.** `docs/api-sync.md` §6.3 (why not retry blindly) — note the read timeout and the 15 s handshake bound.
 
 **Acceptance.**
-- [ ] `Stream`'s read timeout is set to `timeoutMs` after connect in `WkClient.cpp`.
-- [ ] `setHandshakeTimeout(15)` is set before connect in `WkClient.cpp` and `Ota.cpp`.
-- [ ] `Ota.cpp` has the same post-connect timeout setup.
-- [ ] A slow response no longer yields `httpCode 0` after 1 s on hardware.
+- [x] `Stream`'s read timeout is set to `timeoutMs` after connect in `WkClient.cpp`.
+- [x] `setHandshakeTimeout(15)` is set before connect in `WkClient.cpp` and `Ota.cpp`.
+- [x] `Ota.cpp` has the same post-connect timeout setup.
+- [x] A slow response no longer yields `httpCode 0` after 1 s on hardware.
 
 **Dev hooks (procedure only).** Build and flash `cardputer-adv-dev`. The `devhost <host> <port>` console command (RAM only, cleared by a reboot) sends every WkClient request to that host with certificate checks off; the Host header stays `api.wanikani.com`. A host whose name contains `wanikani` is refused. `devhost off` restores WaniKani; `devhost` alone prints the state. On the Mac run `python3 tools/slow_server.py stall --port 8443` (or `slow`, or `log`); it prints the LAN IP and the exact `devhost` line. Then on the device: `devhost <ip> 8443`, trigger the request under test (`t` for the probe, or a review submit), and `devhost off` when done. Serial lines to read: `[http] dev host <ip>:8443, certificate check off` at connect; `[http] <path> no status line` in stall mode, which has no timing, so time it with a stopwatch from the key press (it should take about the request's timeoutMs, 20 s for a default GET, not 1 s); `[http] <path> -> <code>, <n> body bytes, <ms> ms, …` in slow mode, where the `ms` value includes the server's 3 s header delay and `(truncated)` shows the body was cut at the deadline. `log` mode prints one line per request that arrived, so a POST /reviews that is sent twice shows as two lines.
 
