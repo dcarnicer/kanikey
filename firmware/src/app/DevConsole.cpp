@@ -45,6 +45,9 @@
 #include "app/SyncScreen.h"
 #include "board/Board.h"
 #include "Version.h"
+#if KK_BLE_PROBE
+#include "platform/BleKeyboard.h"
+#endif
 #include "platform/AudioCache.h"
 #include "platform/CacheStore.h"
 #include "platform/CriticalStore.h"
@@ -750,6 +753,34 @@ void wloopSerialCommand(const String& line) {
     Serial.printf("[wloop] done: %u of %u cycles\n", static_cast<unsigned>(done),
                   static_cast<unsigned>(cycles));
     snprintf(state().ui.gNetLine, sizeof state().ui.gNetLine, "NET: off");
+}
+#endif
+
+#if KK_BLE_PROBE
+// BT-01 probe: `bt on|off|scan [s]|list|connect <n>|status|forget`. Only in the
+// cardputer-adv-bt env; the BLE code is in platform/BleKeyboard.cpp.
+void bleSerialCommand(const String& line) {
+    String arg = line.substring(2);
+    arg.trim();
+    if (arg == "on") {
+        kk::ble::on();
+    } else if (arg == "off") {
+        kk::ble::off();
+    } else if (arg == "list") {
+        kk::ble::list();
+    } else if (arg == "status") {
+        kk::ble::status();
+    } else if (arg == "forget") {
+        kk::ble::forget();
+    } else if (arg == "scan" || arg.startsWith("scan ")) {
+        long seconds = arg.length() > 4 ? arg.substring(4).toInt() : 5;
+        if (seconds < 1 || seconds > 30) seconds = 5;
+        kk::ble::scan(static_cast<uint32_t>(seconds));
+    } else if (arg.startsWith("connect ")) {
+        kk::ble::connect(arg.substring(8).toInt());
+    } else {
+        Serial.println("[bt] commands: on | scan [s] | list | connect <n> | status | forget | off");
+    }
 }
 #endif
 
@@ -1524,6 +1555,10 @@ void handleSerial() {
             }
             state().display.gDirty = true;
             Serial.printf("[test] radical %u\n", static_cast<unsigned>(state().dev.gRadicalTestId));
+#endif
+#if KK_BLE_PROBE
+        } else if (state().ui.gSerialLine == "bt" || state().ui.gSerialLine.startsWith("bt ")) {
+            bleSerialCommand(state().ui.gSerialLine);
 #endif
         } else if (!state().ui.gSerialLine.isEmpty()) {
 #ifdef KANIKEY_DEV

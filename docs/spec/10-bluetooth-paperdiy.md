@@ -628,6 +628,85 @@ BT-01's conditional gates (three keyboards, pairing, reconnect, lost keys,
 BLE-on-TLS heap, coexistence, power) and every hardware check are open. The
 seam shipping does not claim a working Bluetooth keyboard.
 
+#### BT-01 probe B implementation status (2026-12-10)
+
+**Status: built in the `cardputer-adv-bt` env; not run on any device.** This is
+step 2 of the probe plan above (NimBLE-Arduino 2.5.2, probe B). No keyboard
+was paired, no heap, latency or current was measured, and nothing was flashed.
+The probe is not a go: §1.4 gates 1–7 are still open.
+
+What is built:
+
+- `[env:cardputer-adv-bt]` extends `cardputer-adv-dev` (same `[mem_tuned]`
+  core, unchanged) and adds `h2zero/NimBLE-Arduino@2.5.2` and `-DKK_BLE_PROBE=1`.
+  No `custom_sdkconfig` change was needed: the prebuilt ESP32-S3 core already
+  has `CONFIG_BT_NIMBLE_ENABLED=1` (roles, SC, 3 bonds and 3 connections) and
+  Bluedroid off. The bt build reused the core libraries.
+- `platform/BleKeyboard.{h,cpp}`, the whole file under `KK_BLE_PROBE`. NimBLE
+  starts only on `bt on`. Scan keeps the first 8 devices with 0x1812. `bt
+  connect` uses NimBLE's secure connect with bonding, MITM and SC, and display-only IO.
+  A keyboard without input pairs Just Works. A keyboard that types a passkey
+  gets the one NimBLE asks for, printed as `[bt] passkey ######`.
+- Keyboard report selection: the boot input 0x2A22 is used when present (Protocol
+  Mode 0x2A4E is set to boot first). Otherwise the Report Map (0x2A4B) is parsed
+  for a 64-bit Keyboard-page input, and the 0x2A4D characteristics whose Report
+  Reference (0x2908) names that report ID are subscribed. A report-map
+  keyboard that is not 64 bits is reported as unsupported. This is a guess from
+  the HID layout, not from a captured device.
+- Reports are copied from the NimBLE host task into a 16-entry FreeRTOS queue
+  of 8-byte boot reports, with no allocation. Overflows, short reports and
+  rollover losses are counted, not logged per key. `pump()` runs in `loop()`
+  after `board::update()`, diffs each report with `wk/HidKeyboard`, and pushes
+  `KeySource::Ble` events into the board's key ring through
+  `devPushKeyEvent()`. The disconnect flag makes `pump()` call `releaseAll()`
+  and push one `Key::None`.
+- Dev commands (`bt on|off|scan [s]|list|connect <n>|status|forget`) are in
+  `docs/dev-tools.md` §2.7. Heap marks at before init, after init, after scan,
+  after connect (subscribed), after disconnect and after deinit use
+  `devHeapMark()`.
+
+Not done, on purpose: no Settings entry or UI (BT-03), no display path for the
+passkey, no NVS or SD format change. NimBLE keeps its bonds in NVS through its
+default store, and `bt forget` deletes them. The report-map parser is in the
+BLE-only file, so the native tests do not cover it. The spec's step-3 dump
+of `uxTaskGetSystemState()` after connect is not implemented.
+
+Measured by `pio run` (the base is the `f42f7c0` tree built from `git archive`):
+
+| Env | Flash used | RAM used | Note |
+|---|---:|---:|---|
+| `cardputer-adv` (base `f42f7c0`) | 1,800,907 B (57.2%) | 96,676 B (29.5%) | 2026-12-10 build. The release code is the same with this change: only `__TIME__`, the app-descriptor hash and the image checksum differ. |
+| `cardputer-adv` (this branch) | 1,800,907 B (57.2%) | 96,676 B (29.5%) | Unchanged size |
+| `cardputer-adv-dev` | 1,893,299 B (60.2%) | 97,004 B (29.6%) | The dev image, unchanged by the guarded code |
+| `cardputer-adv-bt` | 2,108,603 B (67.0%) | 104,260 B (31.8%) | +215,304 B flash and +7,256 B RAM over `-dev` |
+
+Flash is a share of the 3,145,728 B app slot (`kanikey_8MB.csv`); the bt image
+leaves 1,037,125 B free there. The probe is on the existing slot, so the
+OTA headroom, and the TLS heap, are hardware questions for step 1 below.
+
+Hardware run still needed (§1.7 steps 3–6; none of it was run):
+
+1. **Heap (step 3).** On the bt image, with `CORE_DEBUG_LEVEL=1`, read the
+   `[heap]` marks at boot, `bt on`, after `bt scan`, after `bt connect`, after
+   a disconnect and after `bt off`. Then, with the keyboard connected, run
+   `/summary` and check the internal free and largest blocks. Pass: the
+   §1.4 gate 2 numbers, and 20/20 `/summary`.
+2. **Pairing (step 4).** Three BLE keyboards and one Classic-only negative
+   control. Confirm for each which path ran: Just Works (no passkey line),
+   or the printed passkey. Record the `[bt] auth` line, the report path (`boot`
+   or `report`, and the report ID), and whether the keyboard sends a
+   Security Request. Check that every UI key types, that unsupported layouts
+   are reported as unsupported, and that the `[bt] bonds` count survives a reboot.
+3. **Reconnect and latency (step 5).** Cold, deep-sleep and power-cycle cases
+   over 20 trials each, and 1,000 presses from a second S3 emulator. Use
+   `bt status` for the report, overflow, short and lost counts.
+   Check that a dropped report does not leave a key stuck: a dropped
+   release is only fixed by the next report, so count it as a stuck-key risk.
+4. **Coexistence and power (step 6).** 20 TLS `/summary` runs with BLE off,
+   idle and typing; then the PPK2 or INA219 figures from §1.3 Q5.
+
+Results go to `docs/hardware.md` as a dated section.
+
 ---
 
 ## 2. PD-01/PD-02 — M5Stack PaperDIY board support

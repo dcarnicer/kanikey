@@ -16,6 +16,7 @@ Run these from `firmware/`. Host tests run with `pio test -e native`.
 | `cardputer-adv` | `pio run -e cardputer-adv` | Release image for the Cardputer ADV. Keeps only the small serial console. |
 | `cardputer-adv-dev` | `pio run -e cardputer-adv-dev` | Adds `KANIKEY_DEV`: the full serial remote, the M0 debug screen and the `Tab` shortcut, token and Wi-Fi helpers, synthetic data, plain-`http://` OTA, and the `rem`, `cap` and `devhost` hooks. Never ship it. |
 | `cardputer-adv-badapi` | `pio run -e cardputer-adv-badapi` | Test image from `cardputer-adv-dev` with `KANIKEY_DEV_FAIL_API=1`, version 0.1.2. Every WaniKani request fails before a socket opens, so it never reports an API success. Only for the FIX-20 rollback test (§4.3). |
+| `cardputer-adv-bt` | `pio run -e cardputer-adv-bt` | BT-01 probe: `cardputer-adv-dev` plus NimBLE-Arduino 2.5.2 and `KK_BLE_PROBE=1`, for the BLE HID keyboard host and the `bt` commands (§2.7). Not a release image; no other env has the library. |
 | `paperdiy` | `pio run -e paperdiy` | M5Stack PaperDIY (ESP32-S3, 16 MB flash, 8 MB octal PSRAM, 4.7-inch e-paper used at 960×540). **Build only:** nothing has run on a PaperDIY yet. |
 | `paperdiy-dev` | `pio run -e paperdiy-dev` | The PaperDIY build with `KANIKEY_DEV`. The board has two buttons and no keyboard, so most dev keys cannot be reached until PD-03 (see [`spec/10-bluetooth-paperdiy.md`](spec/10-bluetooth-paperdiy.md)). |
 
@@ -171,6 +172,27 @@ is open, and it stops at the first failed join. It needs a saved network
 ---
 
 ---
+
+### 2.7 `bt` — BLE keyboard probe (BT-01, `cardputer-adv-bt` only)
+
+Only in the `cardputer-adv-bt` image. Other images do not have the commands or
+the library. The host starts on `bt on`, not at boot. Pairing prints
+`[bt] passkey ######` when a keyboard asks for one. Keys from a connected
+keyboard enter the same queue as the matrix keys. Bonds live in NVS, kept by NimBLE.
+
+| Command | What it does |
+|---|---|
+| `bt on` | Initialise NimBLE (idempotent). Logs `[heap]`. |
+| `bt scan [s]` | Scan `s` seconds (1-30, default 5) for devices advertising HID 0x1812. Keeps the first 8. |
+| `bt list` | Print the last scan: index, name, address, type, RSSI, appearance. |
+| `bt connect <n>` | Connect to device `n`, pair (Just Works or passkey), find the keyboard report and subscribe. |
+| `bt status` | State, subscription (`boot` or `report`), report ID, counters (reports, overflows, short, lost, disconnects), bond count, heap. |
+| `bt forget` | Delete every bond. |
+| `bt off` | Disconnect, release the keys, deinitialise NimBLE. Bonds are kept. |
+
+Counters are totals, not per key. A disconnect releases every held key and
+sends one "all released" marker. `bt` alone prints the command list.
+
 
 ## 3. Local test servers
 
