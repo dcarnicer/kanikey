@@ -231,6 +231,10 @@ void ReviewQueue::build(const std::vector<Assignment>& assignments,
     lastIncorrectAssignmentId_ = 0;
     lastIncorrectSubjectId_ = 0;
     lastIncorrectPart_ = ReviewPart::None;
+    lastCorrectAssignmentId_ = 0;
+    lastCorrectSubjectId_ = 0;
+    lastCorrectPart_ = ReviewPart::None;
+    lastCorrectCompleted_ = false;
 
     std::vector<SessionItem> items;
     for (const Assignment& a : assignments) {
@@ -318,6 +322,10 @@ void ReviewQueue::buildPractice(const std::vector<const Subject*>& subjects, siz
     lastIncorrectAssignmentId_ = 0;
     lastIncorrectSubjectId_ = 0;
     lastIncorrectPart_ = ReviewPart::None;
+    lastCorrectAssignmentId_ = 0;
+    lastCorrectSubjectId_ = 0;
+    lastCorrectPart_ = ReviewPart::None;
+    lastCorrectCompleted_ = false;
     backToBack_ = true;
     criticalSubjectIds_.clear();
 
@@ -425,6 +433,11 @@ AnswerOutcome ReviewQueue::answer(AnswerStatus status) {
         // No count, no advance: the UI shows the warning and retries.
         return out;
     }
+    // Any real answer replaces the record of the last correct answer.
+    lastCorrectAssignmentId_ = 0;
+    lastCorrectSubjectId_ = 0;
+    lastCorrectPart_ = ReviewPart::None;
+    lastCorrectCompleted_ = false;
 
     const bool meaning = part_ == ReviewPart::Meaning;
     if (status == AnswerStatus::Incorrect) {
@@ -472,9 +485,15 @@ AnswerOutcome ReviewQueue::answer(AnswerStatus status) {
         item.readingDone = true;
         item.readingAttempted = true;
     }
+    // REV-13: remember this answer so Backspace on its feedback can undo it.
+    lastCorrectAssignmentId_ = item.assignmentId;
+    lastCorrectSubjectId_ = item.subjectId;
+    lastCorrectPart_ = part_;
+    lastCorrectCompleted_ = false;
     const bool allDone = (!item.needsMeaning || item.meaningDone) &&
                          (!item.needsReading || item.readingDone);
     if (allDone) {
+        lastCorrectCompleted_ = true;
         completed_.push_back(item);
         queue_.erase(queue_.begin());
         if (!queue_.empty()) setPart(queue_.front());
@@ -515,6 +534,10 @@ void ReviewQueue::skip() {
     lastIncorrectAssignmentId_ = 0;
     lastIncorrectSubjectId_ = 0;
     lastIncorrectPart_ = ReviewPart::None;
+    lastCorrectAssignmentId_ = 0;
+    lastCorrectSubjectId_ = 0;
+    lastCorrectPart_ = ReviewPart::None;
+    lastCorrectCompleted_ = false;
     if (!queue_.empty()) setPart(queue_.front());
 }
 
@@ -561,6 +584,87 @@ bool ReviewQueue::undoLastIncorrect() {
 }
 
 void ReviewQueue::askAgain() { requeueFront(); }
+
+bool ReviewQueue::markLastCorrectWrong() {
+    if (lastCorrectPart_ == ReviewPart::None) return false;
+    const bool meaning = lastCorrectPart_ == ReviewPart::Meaning;
+    const uint32_t assignmentId = lastCorrectAssignmentId_;
+    const uint32_t subjectId = lastCorrectSubjectId_;
+    const auto sameItem = [assignmentId, subjectId](const SessionItem& item) {
+        // Practice items all carry assignmentId 0: fall back to the subject.
+        return assignmentId != 0 ? item.assignmentId == assignmentId
+                                 : item.subjectId == subjectId;
+    };
+
+    SessionItem item;
+    if (lastCorrectCompleted_) {
+        auto found = completed_.end();
+        for (auto it = completed_.begin(); it != completed_.end(); ++it) {
+            if (!sameItem(*it)) continue;
+            found = it;
+            break;
+        }
+        if (found == completed_.end()) {
+            lastCorrectPart_ = ReviewPart::None;
+            lastCorrectCompleted_ = false;
+            return false;
+        }
+        item = *found;
+        completed_.erase(found);
+        if (meaning)
+            item.meaningDone = false;
+        else
+            item.readingDone = false;
+        if (meaning) {
+            if (item.incorrectMeaning < 0xFFFF) ++item.incorrectMeaning;
+        } else {
+            if (item.incorrectReading < 0xFFFF) ++item.incorrectReading;
+        }
+        // Back at the front, then the shared requeue rule: it returns
+        // kRequeueGap items later, as a wrong answer does, and the queue's
+        // current part is set again for whatever is now first.
+        queue_.insert(queue_.begin(), item);
+        requeueFront();
+    } else {
+        auto found = queue_.end();
+        for (auto it = queue_.begin(); it != queue_.end(); ++it) {
+            if (!sameItem(*it)) continue;
+            found = it;
+            break;
+        }
+        if (found == queue_.end()) {
+            lastCorrectPart_ = ReviewPart::None;
+            lastCorrectCompleted_ = false;
+            return false;
+        }
+        item = *found;
+        queue_.erase(found);
+        if (meaning)
+            item.meaningDone = false;
+        else
+            item.readingDone = false;
+        if (meaning) {
+            if (item.incorrectMeaning < 0xFFFF) ++item.incorrectMeaning;
+        } else {
+            if (item.incorrectReading < 0xFFFF) ++item.incorrectReading;
+        }
+        // The item may not have been at the front: put it there first so the
+        // shared requeue rules place it kRequeueGap items later.
+        queue_.insert(queue_.begin(), item);
+        requeueFront();
+    }
+
+    // REV-04 C/A run next on this NOT QUITE frame: undoLastIncorrect() must
+    // find the mistake this call just counted.
+    lastIncorrectAssignmentId_ = assignmentId;
+    lastIncorrectSubjectId_ = subjectId;
+    lastIncorrectPart_ = lastCorrectPart_;
+    lastCorrectAssignmentId_ = 0;
+    lastCorrectSubjectId_ = 0;
+    lastCorrectPart_ = ReviewPart::None;
+    lastCorrectCompleted_ = false;
+    return true;
+}
 
 size_t ReviewQueue::wrapUp() {
     if (queue_.empty()) return 0;

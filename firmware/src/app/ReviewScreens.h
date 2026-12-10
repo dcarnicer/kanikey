@@ -27,6 +27,8 @@ struct ReviewView {
     // REV-04: compact `C ok  A later  Tab info` bar on Incorrect feedback
     // when R7 is On.
     bool wrongShortcuts = false;
+    // REV-13: CORRECT feedback adds `Bksp: wrong` when R13 is On. Reviews only.
+    bool markWrong = false;
     // AUD-03: R on reading feedback, or `no audio` when a vocabulary clip is
     // missing. None for meaning feedback and for kanji/radicals.
     kk::AudioHint audio = kk::AudioHint::None;

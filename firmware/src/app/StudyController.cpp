@@ -131,6 +131,8 @@ void mergePracticePool(const std::vector<kk::Assignment>& assignments) {
 bool collectMistake(const kk::JournalRecord& record, void* user) {
     MistakeCollector* collector = static_cast<MistakeCollector*>(user);
     if (!collector || record.practice || record.completedAt < collector->cutoff) return true;
+    // REV-13: Backspace withdrew this completion: it is not a mistake.
+    if (kk::journalRecordWithdrawn(record)) return true;
     if (record.incorrectMeaning + record.incorrectReading == 0) return true;
     collector->entries.push_back({record.subjectId, record.completedAt});
     return true;

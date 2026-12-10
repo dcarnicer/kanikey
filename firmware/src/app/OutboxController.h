@@ -25,6 +25,10 @@ void flushReviewWritesAfterFrame();
 bool reviewWritesWaitForFrame();
 // loop(): after the draw and the e-paper push.
 void flushReviewWritesAfterDraw();
+// REV-13: take back the completion whose outbox record has `seq` (see the
+// implementation for the before/after-flush paths). False when it already left
+// the outbox, in which case the caller must leave the answer correct.
+bool undoQueuedReview(uint32_t seq, uint32_t assignmentId);
 // Sends one queued record now. False when it did not reach WaniKani (offline,
 // gate or rejection); the caller's send loop stops on the first failure.
 bool sendQueuedReview(uint32_t seq);

@@ -1736,3 +1736,33 @@ card costs one probe (about 0.5 s) and shows `Reviews need the SD card.`
    outbox and the journal. A deferred write would lose the review on a power
    cut or a sleep on that frame. The spec's design stands; the task stays P3.
 
+
+---
+
+## 2026-11-23 — REV-13: Backspace takes a correct answer back
+
+**Decision:** with R13 `Mark correct as wrong` On (default Off), `Backspace` on
+CORRECT review feedback counts the part as a mistake and requeues the item
+`kRequeueGap` later, as a wrong answer is, whether or not the answer had
+completed the item. The frame turns into NOT QUITE, and the R7 C/A keys work
+on it. A completion is undone, not deferred (owner decision of the same day).
+If the frame's writes have not run yet, they are cancelled. If they have run,
+the outbox record is removed and saved, and the journal record is patched to
+`W` (withdrawn, flag bit 6 of byte 13; the size and format are unchanged).
+In both cases the cache entry is pending again and the due count is restored.
+Stats, recent mistakes and the daily lesson count skip `W` records. The key
+works in reviews only, not in practice or lesson quizzes.
+
+**Why:** typo leniency or a lucky guess can count an answer as right, and
+WaniKani offers no way back. Undoing keeps the immediate write, so a power cut
+on the feedback frame still keeps the review.
+
+**Rules:** nothing is POSTed between a completion and the next feedback key in
+the normal loop: background sync pauses on the review screen, and the session
+send runs on advance or at the end. When the record has already left the
+outbox (the dev `f` command), `Backspace` does nothing and logs it. An older
+firmware reads a `W` record as `C`, which only matters after a downgrade.
+
+Implemented with DeepSeek v4.1 flash from a reviewed brief. The reviewer
+changed the completed-item case, which first put the item back at the front
+without the requeue rule (asked again at once, with a stale queue part).

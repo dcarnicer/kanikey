@@ -526,6 +526,11 @@ bool queueReviewLocal(const kk::SessionItem& item) {
     // the answer's); its handle is tagged on the tracker when it is written.
     gPendingWrites.outbox = true;
     gPendingWrites.journal = JournalWrite::None;
+    // Keep the queued record's identity even when there is no journal (no card),
+    // so REV-13 can cancel its writes before they run.
+    gPendingWrites.seq = seq;
+    gPendingWrites.assignmentId = item.assignmentId;
+    gPendingWrites.srsBefore = item.srsStage;
     if (state().storage.gFsOk) {
         kk::JournalRecord record;
         record.completedAt = created;
@@ -540,9 +545,6 @@ bool queueReviewLocal(const kk::SessionItem& item) {
             static_cast<uint8_t>(std::min<uint16_t>(item.incorrectReading, 255));
         gPendingWrites.record = record;
         gPendingWrites.journal = JournalWrite::Review;
-        gPendingWrites.seq = seq;
-        gPendingWrites.assignmentId = item.assignmentId;
-        gPendingWrites.srsBefore = item.srsStage;
     }
     // SPEED-01: remember this record's pre-review stage for every item, not only
     // the last one, so each POST can report its own move. The journal tag is
@@ -586,6 +588,57 @@ void flushPendingReviewWrites() {
         kk::app::feedbackTraceStep("cache snapshot saved");
     }
     w.framePresented = false;
+}
+
+// REV-13: the completion just queued by queueReviewLocal() is taken back.
+//  - Before the write runs: drop the queued outbox/journal/snapshot writes and
+//    the in-memory outbox record, so nothing of it reaches the card.
+//  - After the write ran: remove the outbox record, save the outbox, and mark
+//    the appended journal record 'W' (withdrawn).
+// Also forgets the stage tracker slot, gPendingSeq, the pending journal handle
+// and gNeedsSubmit, so the session end cannot send it. False when the record is
+// no longer in the outbox: a send won the race (for example the dev console
+// `flushoutbox` command) and the answer must stay correct.
+bool undoQueuedReview(uint32_t seq, uint32_t assignmentId) {
+    if (!seq) return false;
+    if (!kk::outboxFind(state().outbox.gOutbox, seq)) {
+        Serial.printf("[outbox] seq %u already sent; answer kept\n", static_cast<unsigned>(seq));
+        return false;
+    }
+    const bool writesPending =
+        gPendingWrites.seq == seq &&
+        (gPendingWrites.outbox || gPendingWrites.journal != JournalWrite::None ||
+         gPendingWrites.snapshot);
+    if (writesPending) {
+        // The frame's writes have not run yet: nothing of this record is on disk.
+        gPendingWrites = PendingReviewWrites{};
+    } else {
+        kk::outboxRemove(state().outbox.gOutbox, seq);
+        saveOutbox();
+        // The journal record was appended with the flush; its handle is on the
+        // stage tracker, with gPendingJournalHandle as the fallback.
+        uint32_t handle = assignmentId ? state().review.gStageTracker.tagFor(assignmentId) : 0;
+        if (!handle && seq == state().review.gPendingSeq)
+            handle = state().review.gPendingJournalHandle;
+        if (handle) {
+            kk::journalPatchOverride(handle, 'W');
+        } else {
+            Serial.printf("[outbox] no journal handle for seq %u\n",
+                          static_cast<unsigned>(seq));
+        }
+    }
+    // Removes the in-memory record in both paths (it exists as soon as
+    // queueReviewLocal() returns).
+    kk::outboxRemove(state().outbox.gOutbox, seq);
+    state().review.gStageTracker.forget(assignmentId);
+    if (seq == state().review.gPendingSeq) {
+        state().review.gPendingSeq = 0;
+        state().review.gPendingJournalHandle = 0;
+        state().review.gNeedsSubmit = false;
+    }
+    Serial.printf("[outbox] seq %u %s\n", static_cast<unsigned>(seq),
+                  writesPending ? "cancelled before write" : "withdrawn after write");
+    return true;
 }
 
 bool sendQueuedReview(uint32_t seq) {
@@ -635,6 +688,8 @@ void openOutbox() {
 void journalPractice(const kk::SessionItem& item) {
     // REV-10 latency: queued like a review's record; written after the frame.
     gPendingWrites.framePresented = false;
+    gPendingWrites.seq = 0;  // no outbox record belongs to a practice journal
+    gPendingWrites.assignmentId = 0;
     if (!state().storage.gFsOk) return;
     kk::JournalRecord record;
     uint32_t created = static_cast<uint32_t>(time(nullptr));

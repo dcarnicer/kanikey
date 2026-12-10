@@ -785,12 +785,12 @@ round 2.
 | EXT-09 | REM-01…REM-03 | Device-local reminders and sounds | REM-01 spike partial (timer wake, 544 ms wake, tone heap; current pending); REM-02 and REM-03 in review (hardware pending) |
 | Complete lesson flow | LES-01, LES-02, LES-03, LES-04, LES-05, LES-06 | Browse → batch quiz → confirmed start → order/workload/topic pages | review (2026-11-19; hardware partial) |
 | LESSON-08 | LES-04 | Lesson ordering | review: WaniKani/type groups/interleave; 60-pool check pending |
-| Settings menu | CFG-01, CFG-02, CFG-03, CFG-04 | Eight sections, 48-row registry, reset, help overlay | review (2026-11-19; hardware partial) |
+| Settings menu | CFG-01, CFG-02, CFG-03, CFG-04 | Eight sections, 49-row registry, reset, help overlay | review (2026-11-19; hardware partial) |
 | On-device Wi-Fi | SETUP-09 | 2.4 GHz scan, manual SSID, masked password | review (2026-11-19; scan/password mask smoke) |
 | Review feedback | REV-01, REV-03 | All accepted answers, synonyms, hint line | review (2026-11-19; hardware pending) |
 | Typo policy | REV-02 | WaniKani close-answer acceptance / Strict | review (2026-11-19; hardware pending) |
 | Review options | REV-04, REV-05, REV-06, REV-07, REV-08, REV-09, REV-10, REV-11, REV-12 | Orders, wrong C/A, wrap up, auto-advance, details on wrong, back-to-back, input editing, summary list, minimal header | review (2026-11-19; auto-advance/wrap-up/C/A smokes passed) |
-| Review options (specified 2026-11-22) | REV-13, REV-14 | Mark a correct answer wrong (R13, Off by default); hide Wrap up (R14, shown by default) | todo |
+| Review options (specified 2026-11-22) | REV-13, REV-14 | Mark a correct answer wrong (R13, Off by default); hide Wrap up (R14, shown by default) | REV-13 review (2026-11-23); REV-14 todo |
 | Pioarduino 55.03.313 (specified 2026-11-22) | MEM-03 | Arduino 3.3.13 bump, WebServer hardening, `patch_pioarduino_cache.py` check, paperdiy-reader in step | todo |
 | Visual pack split | ONB-01, ONB-02 | Font/radical v2 packs, portal download/upload | review (2026-11-19; portal hardware pending) |
 | Submission policy | SPEED-01 | At session end / Every 5 / Immediately, summary send loop | review (2026-11-19; hardware pending) |

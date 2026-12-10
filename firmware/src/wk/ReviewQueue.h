@@ -170,6 +170,16 @@ public:
     // unanswered again. Use after undoLastIncorrect().
     void askAgain();
 
+    // REV-13: undo the last correct answer and count it as a mistake. A part
+    // that completed its item takes the item back from completed(); a part of a
+    // still-open item takes it from the queue. Either way that part is pending
+    // again and the item is requeued with requeueFront(), kRequeueGap items
+    // later, as a wrong answer is. The
+    // matching wrong counter goes up by one and REV-04's undoLastIncorrect()
+    // then refers to it, so C/A still work on the NOT QUITE frame. False when
+    // no correct answer is recorded (or its item is gone).
+    bool markLastCorrectWrong();
+
     // REV-04: tag the front item for the local journal ('C' or 'A').
     void setWrongAnswerOverride(char overrideValue) {
         if (!queue_.empty()) queue_.front().wrongAnswerOverride = overrideValue;
@@ -206,6 +216,12 @@ private:
     uint32_t lastIncorrectAssignmentId_ = 0;
     uint32_t lastIncorrectSubjectId_ = 0;
     ReviewPart lastIncorrectPart_ = ReviewPart::None;
+    // REV-13: the last correct answer, kept until it is marked wrong, replaced
+    // by another answer, or its item leaves the queue.
+    uint32_t lastCorrectAssignmentId_ = 0;
+    uint32_t lastCorrectSubjectId_ = 0;
+    ReviewPart lastCorrectPart_ = ReviewPart::None;
+    bool lastCorrectCompleted_ = false;
     FirstPart firstPart_ = FirstPart::Random;
     bool lowerLevelsFirst_ = false;
     ReviewOrderStrategy orderStrategy_ = ReviewOrderStrategy::Account;

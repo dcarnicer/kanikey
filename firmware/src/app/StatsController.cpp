@@ -105,6 +105,8 @@ uint32_t localDayKeyForEpoch(uint32_t epoch) {
 bool collectJournalRecord(const kk::JournalRecord& record, void* user) {
     HistoryCollector* collector = static_cast<HistoryCollector*>(user);
     if (!collector || record.completedAt == 0) return true;
+    // REV-13: a completion taken back by Backspace is not a review.
+    if (kk::journalRecordWithdrawn(record)) return true;
     const uint32_t key = localDayKeyForEpoch(record.completedAt);
     if (!key || key > collector->todayKey || key < collector->oldestKey) return true;
     kk::DayStats* day = nullptr;

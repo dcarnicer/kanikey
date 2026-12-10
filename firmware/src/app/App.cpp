@@ -1050,9 +1050,13 @@ void drawHelpOverlay() {
     // only exists when this frame's subject actually offers audio. The static
     // tables carry the full key set, so filter the rows the screen cannot use.
     bool hideWrong = false;
+    bool hideMarkWrong = false;
     if (state().ui.gHelpScreen == kk::HelpScreen::ReviewsFeedback) {
         int wrong = 0;
         hideWrong = !kk::settingsGetInt("rv.wrong", &wrong) || wrong == 0;
+        int markWrong = 0;
+        hideMarkWrong = state().study.gPracticeActive ||
+                        !kk::settingsGetInt("rv.markwr", &markWrong) || markWrong == 0;
     }
     bool hideAudio = true;
     if (state().ui.gHelpScreen == kk::HelpScreen::ReviewsFeedback) {
@@ -1068,13 +1072,14 @@ void drawHelpOverlay() {
         const kk::Subject* s = lessonCardSubject();
         hideAudio = !s || audioHintFor(*s) == kk::AudioHint::None;
     }
-    if (hideWrong || hideAudio) {
+    if (hideWrong || hideAudio || hideMarkWrong) {
         static kk::HelpEntry filtered[7];
         size_t count = 0;
         for (size_t i = 0; i < table.count && count < 7; ++i) {
             if (hideWrong && (std::strcmp(table.rows[i].keys, "C") == 0 ||
                               std::strcmp(table.rows[i].keys, "A") == 0))
                 continue;
+            if (hideMarkWrong && std::strcmp(table.rows[i].keys, "Backspace") == 0) continue;
             if (hideAudio && std::strcmp(table.rows[i].keys, "R") == 0) continue;
             filtered[count++] = table.rows[i];
         }
