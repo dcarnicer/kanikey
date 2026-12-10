@@ -29,10 +29,14 @@ constexpr uint16_t kCacheVersion = 12;
 constexpr uint16_t kCacheVersionMin = 11;
 // The subject file (KKCS) has its own version. v13 added the two audio URLs
 // (Subject::audioUrl) to every subject. v14 appends the review batch's component
-// records (SubjectRef, MEM-20) after the subject list. A file of any other
-// version is not read, and the batch is fetched again (the same path as a bad
-// cache).
-constexpr uint16_t kSubjectsVersion = 14;
+// records (SubjectRef, MEM-20) after the subject list. v15 (MEM-22) moves the
+// detail-only fields (related ids, mnemonics, parts of speech, context
+// sentences) out of the subject records into a detail section with an offset
+// table at the end of the payload; readSubjectDetail() reads one subject's
+// record from it. A file of any other version is not read (v14 included: its
+// subject records still hold the detail fields), and the batch is fetched again
+// (the same path as a bad cache).
+constexpr uint16_t kSubjectsVersion = 15;
 constexpr size_t kCacheHeaderBytes = 24;
 
 struct CacheMeta {
@@ -101,5 +105,24 @@ bool writeSubjectCache(const CacheMeta& meta, const std::vector<Subject>& subjec
 // Reads a subject cache of `fileSize` bytes from `source`. On any error *out is
 // left untouched.
 bool readSubjectCache(ByteSource* source, size_t fileSize, SubjectCache* out);
+
+// Random access to a KKCS file, for readSubjectDetail(). The platform layer
+// wraps the SD file; a native test wraps a byte vector.
+struct ByteRandomSource {
+    virtual uint32_t size() const = 0;
+    virtual bool readAt(uint32_t offset, uint8_t* out, size_t n) = 0;
+    virtual ~ByteRandomSource() = default;
+};
+
+// Reads the detail record of `subjectId` from a KKCS file (MEM-22) with the
+// header, the table entry and the record, never the rest of the file. False for
+// a bad magic, any version but kSubjectsVersion, another account (when
+// `accountKey` is not 0), a file whose size disagrees with the header, a table
+// that does not hold the id or points outside the payload, or a record whose CRC
+// or content is wrong. *out is left untouched on failure. The whole-file CRC is
+// not checked (the batch load does that); the record's own CRC guards the bytes
+// returned.
+bool readSubjectDetail(ByteRandomSource* source, uint32_t accountKey, uint32_t subjectId,
+                       SubjectDetail* out);
 
 }  // namespace kk

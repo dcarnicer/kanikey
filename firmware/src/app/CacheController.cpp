@@ -127,16 +127,47 @@ void pruneCacheOutbox() {
 bool saveSubjectCache() {
     if (!state().storage.gFsOk) return false;  // no storage: keep everything in memory only
     if (!state().storage.gSdOk || !state().cache.gBatch.ok || state().cache.gBatch.subjects.empty() || !kk::DevToken::has()) return false;
+    std::vector<kk::Subject>& subjects = state().cache.gBatch.subjects;
+    // MEM-22: the file keeps each subject's detail record. A batch that came
+    // from the card has none resident and the file already holds them, so there
+    // is nothing to write. A mix (loaded subjects plus fetched ones) takes the
+    // missing records from the old file first; if one is absent the save fails
+    // rather than writing an empty record.
+    size_t missing = 0;
+    for (const kk::Subject& s : subjects)
+        if (!s.detail) ++missing;
+    if (missing == subjects.size()) {
+        Serial.println("[cache] subjects kept: batch loaded from the card");
+        return true;
+    }
+    if (missing) {
+        for (kk::Subject& s : subjects) {
+            if (s.detail) continue;
+            kk::SubjectDetail loaded;
+            if (!kk::cacheLoadSubjectDetail(SD, currentAccountKey(), s.id, &loaded)) {
+                Serial.printf("[cache] subjects save skipped: no detail for %u\n",
+                              static_cast<unsigned>(s.id));
+                return false;
+            }
+            s.detail = std::make_shared<const kk::SubjectDetail>(std::move(loaded));
+        }
+    }
     kk::CacheMeta meta;
     meta.savedAt = state().cache.gBatch.fetchedAt ? state().cache.gBatch.fetchedAt : state().session.gSyncedAt;
     meta.accountKey = currentAccountKey();
     // cacheSaveSubjects() logs the count, size and time of a good save. The
-    // component records go in the same file (KKCS v14).
-    if (!kk::cacheSaveSubjects(SD, meta, state().cache.gBatch.subjects,
-                               state().cache.gBatch.components)) {
+    // component records go in the same file (KKCS v14+).
+    if (!kk::cacheSaveSubjects(SD, meta, subjects, state().cache.gBatch.components)) {
         Serial.println("[cache] subjects save failed");
         return false;
     }
+    // The card has the detail now: drop it from the resident batch. The detail
+    // card reads it back on demand (subjectDetailFor).
+    const uint32_t before = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    for (kk::Subject& s : subjects) s.detail.reset();
+    Serial.printf("[cache] detail released for %u subjects, heap %u -> %u free\n",
+                  static_cast<unsigned>(subjects.size()), static_cast<unsigned>(before),
+                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
     return true;
 }
 

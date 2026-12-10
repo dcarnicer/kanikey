@@ -19,9 +19,13 @@ bool cacheCheckSnapshotBytes(const uint8_t* data, size_t size, size_t* assignmen
 void cacheClearSnapshot();
 
 bool cacheLoadSubjects(fs::FS& sd, SubjectCache* out);
+// MEM-22: one subject's detail-only fields from the batch file (KKCS v15 offset
+// table), without loading the rest. `accountKey` 0 skips the account check.
+bool cacheLoadSubjectDetail(fs::FS& sd, uint32_t accountKey, uint32_t subjectId,
+                            SubjectDetail* out);
 bool cacheSaveSubjects(fs::FS& sd, const SubjectCache& cache);
 // Encodes the vector directly; avoids copying all Subject strings. The batch's
-// component records go in the same file (KKCS v14).
+// component records go in the same file (KKCS v14+).
 bool cacheSaveSubjects(fs::FS& sd, const CacheMeta& meta, const std::vector<Subject>& subjects,
                        const std::vector<SubjectRef>& components);
 bool cacheSaveSubjects(fs::FS& sd, const CacheMeta& meta, const std::vector<Subject>& subjects);

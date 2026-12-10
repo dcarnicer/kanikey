@@ -3,6 +3,7 @@
 // and the native tests. No Arduino headers.
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -49,6 +50,24 @@ inline bool audioClipIsMp3(const std::string& contentType) {
 // room for a third reading.
 inline constexpr size_t kMaxSubjectAudioClips = 6;
 
+// MEM-22: the fields only the detail card and the lesson card read. A review
+// batch does not keep them resident: the subject cache on the card has them
+// (KKCS v15 offset table) and the app loads them when a card opens. The hints
+// stay in Subject because the feedback line shows them after a wrong answer.
+struct SubjectDetail {
+    std::string meaningMnemonic;  // stripped markup
+    std::string readingMnemonic;
+    std::vector<std::string> partsOfSpeech;         // vocabulary details
+    std::vector<ContextSentence> contextSentences;  // vocabulary details
+    std::vector<uint32_t> visuallySimilarSubjectIds;
+    std::vector<uint32_t> amalgamationSubjectIds;
+
+    static const SubjectDetail& empty() {
+        static const SubjectDetail none;
+        return none;
+    }
+};
+
 struct Subject {
     uint32_t id = 0;
     SubjectType type = SubjectType::Kanji;
@@ -61,22 +80,21 @@ struct Subject {
     std::vector<std::string> whitelist;        // auxiliary whitelist
     std::vector<std::string> blacklist;        // auxiliary blacklist
     std::vector<uint32_t> componentSubjectIds;  // lesson components
-    std::vector<uint32_t> visuallySimilarSubjectIds;
-    std::vector<uint32_t> amalgamationSubjectIds;
-    std::string meaningMnemonic;                // lessons (stripped markup)
-    std::string readingMnemonic;
-    std::string meaningHint;
+    std::string meaningHint;  // lessons and the feedback line (stripped markup)
     std::string readingHint;
     std::string meaningNote;  // study material note (whitespace collapsed)
     std::string readingNote;
-    std::vector<std::string> partsOfSpeech;       // vocabulary details
-    std::vector<ContextSentence> contextSentences;  // vocabulary details
     std::vector<AudioClip> audios;                  // pronunciation_audios; empty once audioUrl is chosen (MEM-13)
     // The MP3 URL chosen per voice (index = voice), primary reading first; ""
     // when the voice has no clip. Set when the subject is parsed and persisted
     // in the subject cache (KKCS v13), so a batch loaded from the card can queue
     // its clips again. Only the URL is kept: the voice is the index.
     std::string audioUrl[2];
+    // MEM-22: the detail-only fields; null when they are not resident (a review
+    // batch loaded from the card, or one stripped after its cache was saved).
+    // Fetched, practice and lesson subjects carry it. Read with detailOrEmpty();
+    // the app's subjectDetailFor() loads a missing one.
+    std::shared_ptr<const SubjectDetail> detail;
 
     // Review statistics (GET /review_statistics); hasReviewStats is false for
     // lessons and for subjects without a statistics resource.
@@ -90,6 +108,10 @@ struct Subject {
     uint16_t readingCurrentStreak = 0;
     uint8_t percentageCorrect = 0;
     bool hasReviewStats = false;
+
+    const SubjectDetail& detailOrEmpty() const {
+        return detail ? *detail : SubjectDetail::empty();
+    }
 
     bool needsReading() const {
         return type == SubjectType::Kanji || type == SubjectType::Vocabulary;
