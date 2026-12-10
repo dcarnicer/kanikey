@@ -117,7 +117,7 @@ FeedbackThumb feedbackThumb(int contentHeight, int viewHeight, int scroll, int t
 
 // What the feedback body shows, before wrapping.
 struct FeedbackContent {
-    bool japanese = false;  // reading part: "Y" / "A" labels and kana tokens
+    bool japanese = false;  // reading part; the labels stay "You typed" / "Answer"
     bool warning = false;   // CHECK: only the notes, never the typed or answer rows
     bool correct = false;   // answer tokens in the Right tone, else Wrong
     std::string typed;
