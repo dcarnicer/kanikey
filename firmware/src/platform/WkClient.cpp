@@ -7,7 +7,7 @@
 #include <time.h>
 
 #include "platform/HeapMark.h"
-#include "platform/RootCerts.h"
+#include "platform/TlsCa.h"
 #include "Version.h"
 #include "wk/DevOverrides.h"
 #include "wk/HeaderLine.h"
@@ -161,10 +161,7 @@ Attempt performRequest(WiFiClientSecure& client, const String& method, const Str
     } else {
         closeClient(client);
         const Endpoint endpoint = activeEndpoint();
-        if (endpoint.insecure)
-            client.setInsecure();
-        else
-            client.setCACert(tgc::kRootCaPem);
+        if (endpoint.insecure) client.setInsecure();
         client.setHandshakeTimeout(kHandshakeTimeoutS);
         // 3.x: setConnectionTimeout() takes milliseconds (the 2.x setTimeout(seconds) is gone).
         client.setConnectionTimeout(timeoutMs);
@@ -174,7 +171,11 @@ Attempt performRequest(WiFiClientSecure& client, const String& method, const Str
                           static_cast<unsigned>(endpoint.port));
 #endif
         kk::devHeapMark("tls wk");
-        if (!client.connect(endpoint.host, endpoint.port)) {
+        // The dev host skips the checks; the API uses its CA subset (MEM-31).
+        const bool connected = endpoint.insecure
+                                   ? client.connect(endpoint.host, endpoint.port)
+                                   : tgc::connectTls(client, endpoint.host, endpoint.port);
+        if (!connected) {
             char err[80] = "";
             r.tlsError = client.lastError(err, sizeof err);
             r.ms = millis() - t0;

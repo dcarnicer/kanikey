@@ -1736,7 +1736,6 @@ card costs one probe (about 0.5 s) and shows `Reviews need the SD card.`
    outbox and the journal. A deferred write would lose the review on a power
    cut or a sleep on that frame. The spec's design stands; the task stays P3.
 
-
 ---
 
 ## 2026-11-23 — REV-13: Backspace takes a correct answer back
@@ -1766,3 +1765,68 @@ firmware reads a `W` record as `C`, which only matters after a downgrade.
 Implemented with DeepSeek v4.1 flash from a reviewed brief. The reviewer
 changed the completed-item case, which first put the item back at the front
 without the requeue rule (asked again at once, with a stale queue part).
+
+---
+
+## 2026-12-10 — MEM-31: per-host CA subsets
+
+**Decisions:**
+1. **Each host family parses only the roots it chains to.** `wk/CaPolicy`
+   maps a host to `WaniKani` (`*.wanikani.com`), `GitHub` (`github.com`,
+   `*.githubusercontent.com`) or `All` (any other host, an empty host, custom
+   catalog URLs). Matching is case-insensitive, by exact host or dot-suffix, so
+   `wanikani.com.evil.net` and `notgithub.com` are `All`. The pointers are
+   `kWaniKaniCaPem` and `kGitHubCaPem` in `platform/RootCerts.h`, static
+   strings, so the pointer that `WiFiClientSecure` keeps stays valid across a
+   keep-alive reconnect. `platform/TlsCa.h` picks the pointer.
+2. **Chains seen on 2026-12-10** (`openssl s_client -showcerts`): the API
+   `api.wanikani.com` uses Google Trust Services WE1 under GTS Root R4; the
+   audio clips `files.wanikani.com` use Amazon RSA 2048 M01 under Amazon Root
+   CA 1; `github.com` uses Sectigo DV E36 under Sectigo Public Server
+   Authentication Root E46 (cross-signed by USERTrust ECC); the release assets
+   `release-assets` and `objects.githubusercontent.com` use Let's Encrypt YR2
+   under ISRG Root YR, cross-signed by ISRG Root X1 (YR itself is not in the
+   set, so X1 is the anchor). The subsets add each family's sibling or
+   cross-signing root already in the full set, so a routine intermediate
+   rotation does not break: WaniKani has GTS R1, R4 and Amazon Root CA 1 (3
+   roots); GitHub has Sectigo E46 and R46, USERTrust ECC and RSA, ISRG X1 and
+   X2 (6 roots). The full set stays 11 roots. Each subset was checked with
+   `openssl verify` against the chains above; the WaniKani subset does not
+   verify a GitHub chain.
+3. **Fallback to the full set, once.** A connect whose error is a certificate
+   verification failure (`MBEDTLS_ERR_X509_CERT_VERIFY_FAILED`,
+   `MBEDTLS_ERR_SSL_BAD_CERTIFICATE`) on a subset retries the same connection
+   with `kRootCaPem` and logs `[tls] ca fallback host=<host>`. The retry is in
+   the connect step of `WkClient`, `AudioCache` and `Ota` (per redirect hop),
+   so the normal path does no second handshake. Other connect errors (TCP,
+   timeout, protocol) do not retry. Note: a subset that is wrong for a host
+   costs two handshakes on every connect to that host, until the lists are
+   fixed. The log line shows when it happens.
+4. **The IDF certificate bundle is not used.** That would change the trust
+   policy; the hand-picked roots stay.
+5. **Dev `devhost` is unchanged.** Its connect has certificate checks off and
+   uses no subset.
+
+**How to update the lists:**
+- A root that a host now chains to but is missing from its subset: copy its
+  PEM from certifi (Mozilla's store) verbatim, with its comment block, into
+  the matching `kWaniKaniCaPem` or `kGitHubCaPem` in `platform/RootCerts.h`,
+  and keep the same copy in `kRootCaPem`. A root in two subsets is a
+  duplicated string, which is fine.
+- A new host family: add it to `caFamilyForHost()` in `wk/CaPolicy.cpp`, a
+  test in `test/test_wk/test_ca_policy.cpp`, a new subset, and a branch in
+  `caPemFor()` in `platform/TlsCa.h`. Hosts not added stay on the full set.
+- Check each chain again with `openssl s_client -connect <host>:443
+  -servername <host> -showcerts` and `openssl verify -CAfile <subset>
+  -untrusted <chain> <leaf>` before the change is merged. Update the chain
+  comment at the top of `RootCerts.h` with the date.
+
+**Device check (pending):** the heap marks `[heap] tls wk`, `tls audio` and
+`tls ota` (dev-tools §2.6) on a dev build around a cold connect, against main.
+Confirm that no `[tls] ca fallback` line appears on a normal sync, an audio
+clip or an OTA check. Spec row: `docs/spec/12-memory.md`, MEM-31.
+
+**Note.** The `RootCerts.h` comment used to point at an update section,
+"HTTPS for Get decks: embedded root CAs", that this file does not contain. The
+steps are the ones above; the header now points here.
+

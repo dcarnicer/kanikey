@@ -24,7 +24,7 @@
 
 #include "Version.h"
 #include "ota/HttpHeader.h"
-#include "platform/RootCerts.h"
+#include "platform/TlsCa.h"
 
 #ifndef KANIKEY_ENV
 #define KANIKEY_ENV "unknown"
@@ -165,7 +165,6 @@ FetchStatus request(const String& startUrl, long* contentLength, int* httpCode, 
         WiFiClient* client = nullptr;
         if (url.https) {
             secure.reset(new WiFiClientSecure());
-            secure->setCACert(tgc::kRootCaPem);
             secure->setHandshakeTimeout(kHandshakeTimeoutS);
             // 3.x: NetworkClient::setConnectionTimeout() takes milliseconds and
             // sets the connect and socket timeouts. The 2.x setTimeout(seconds)
@@ -178,7 +177,11 @@ FetchStatus request(const String& startUrl, long* contentLength, int* httpCode, 
             plain->setConnectionTimeout(timeoutMs);
             client = plain.get();
         }
-        if (!client->connect(url.host.c_str(), url.port)) {
+        // A subset that fails verification retries this hop with the full set (MEM-31).
+        const bool connected = url.https
+                                   ? tgc::connectTls(*secure, url.host.c_str(), url.port)
+                                   : client->connect(url.host.c_str(), url.port);
+        if (!connected) {
             if (url.https) {
                 char err[80] = "";
                 *tlsError = secure->lastError(err, sizeof err);
