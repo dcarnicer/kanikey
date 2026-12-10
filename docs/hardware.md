@@ -1070,7 +1070,7 @@ shuffled queue put different items first, so the review points differ by item.
 | 2. Home after the sync | 127,612 / 49,140, 62%, min 80,332 | 128,784 / 49,140, 62%, min 81,664 |
 | 3. Review question, batch from the card | 86,168 / 32,756 (小学生) | 92,332 / 38,900 (寺, radical) |
 | 4. Review after a fresh fetch | 91,268 / 31,732, stack 9,228 | 86,772 / 31,732, stack 9,212 |
-| 5. Meaning feedback, Wi-Fi off | 81,240 / 32,756 | 82,028 / 31,732 |
+| 5. Meaning feedback, Wi-Fi up and idle | 81,240 / 32,756 | 82,028 / 31,732 |
 | 6. During a clip (`alloc 29536`) | 51,316 / 31,732, min 49,496 | 46,760 / 31,732, min 44,892 |
 | 7. Home after End session and the clip | 126,060 / 32,756, 75% | 125,388 / 31,732, 75% |
 | `api.wanikani.com` connect | 1,180–1,391 ms (12, both images) | **2,147–2,353 ms (3)** |

@@ -66,14 +66,14 @@ what pays for the move.
 | SD mount | −26,104 B | −8,184 B | −8,700 B |
 | One TLS connection (first request, before → after) | 114,572 → 71,816 (−42.8 KB) | 108,588 → 78,584 (−30.0 KB) | 133,196 → 103,096 (−30.1 KB) |
 | Home after the boot sync | 80,972 / 31,732 | **108,008 / 61,428** | 127,612 / 49,140 |
-| Review question, batch from the card, Wi-Fi up | ~37 KB / 21.5 KB | **49,180 / 23,540** | 86,168 / 32,756 (Wi-Fi off) |
+| Review question, batch from the card, Wi-Fi up | ~37 KB / 21.5 KB | **49,180 / 23,540** | 86,168 / 32,756 |
 | Home after End session and the clip drain | — | 107,268 / 59,380 | 126,060 / 32,756 |
 
 The 2026-12-10 column is main `e4aea64` (MEM-20, Track B, MEM-21/30/31/33 on top
 of MEM-02), measured on the real account with a manual full sync instead of
-the boot sync; the review point had Wi-Fi off, so it is not the same condition
-as the older columns. Details in `docs/hardware.md`, 2026-12-10 (MEM-03
-table, 3.3.11 column). The largest block in a review (32–39 KB) is still under
+the boot sync. Nothing turned the link off after a sync before MEM-32, so the
+review points had Wi-Fi up and idle, the same condition as the older columns.
+Details in `docs/hardware.md`, 2026-12-10 (MEM-03 table, 3.3.11 column). The largest block in a review (32–39 KB) is still under
 the §4 target of 40 KB, which is why MEM-22 goes ahead.
 
 The runtime gain is about 27 KB on Home and 12 KB in a review, and the largest
