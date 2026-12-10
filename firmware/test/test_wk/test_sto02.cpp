@@ -62,7 +62,7 @@ bool jsonParses(const std::string& text) {
 
 static void test_sto02_round_trip_every_registry_row() {
     const std::vector<const SettingDef*> rows = keyedRows();
-    TEST_ASSERT_EQUAL(40, static_cast<int>(rows.size()));
+    TEST_ASSERT_EQUAL(41, static_cast<int>(rows.size()));
 
     SettingsCache written;
     written.load();

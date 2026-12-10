@@ -70,6 +70,7 @@
 #include "wk/LessonOrder.h"
 #include "wk/LessonQuiz.h"
 #include "wk/Outbox.h"
+#include "wk/PauseRows.h"
 #include "wk/ReviewQueue.h"
 #include "wk/ReviewResponse.h"
 #include "wk/RomajiIme.h"
@@ -563,6 +564,22 @@ void settingsKey(const KeyEvent& e) {
     state().display.gDirty = true;
 }
 
+// REV-14: R14 `rv.nowrap` hides Wrap up. Read on every use, so a change applies
+// from the next pause. Unknown or unset means Shown, the default.
+bool pauseWrapUpShown() {
+    int value = 0;
+    return !(kk::settingsGetInt("rv.nowrap", &value) && value == 1);
+}
+
+// The drawn rows of the pause menu. The index is clamped to the row list, so a
+// stale index cannot point past the end when Wrap up is hidden.
+size_t pauseRowList(kk::PauseRow* rows) {
+    const size_t count = kk::pauseRows(pauseWrapUpShown(), rows);
+    int& index = state().ui.gPauseIndex;
+    if (index < 0 || index >= static_cast<int>(count)) index = 0;
+    return count;
+}
+
 void pauseKey(const KeyEvent& e) {
     if (!e.down) return;
     if (e.key == Key::Esc) {
@@ -570,25 +587,30 @@ void pauseKey(const KeyEvent& e) {
         state().display.gDirty = true;
         return;
     }
-    if (e.key == Key::Up) {
-        state().ui.gPauseIndex = (state().ui.gPauseIndex + 3) % 4;
-        state().display.gDirty = true;
-    } else if (e.key == Key::Down) {
-        state().ui.gPauseIndex = (state().ui.gPauseIndex + 1) % 4;
+    kk::PauseRow rows[4];
+    const size_t count = pauseRowList(rows);
+    if (e.key == Key::Up || e.key == Key::Down) {
+        state().ui.gPauseIndex = static_cast<int>(
+            kk::pauseNextIndex(static_cast<size_t>(state().ui.gPauseIndex), count, e.key == Key::Down));
         state().display.gDirty = true;
     } else if (e.key == Key::Enter) {
-        if (state().ui.gPauseIndex == 0) {
-            kk::screenPop(&state().screen);
-        } else if (state().ui.gPauseIndex == 1) {
-            // REV-05: keep the current item and the items already in progress;
-            // drop the untouched rest and return to the current question.
-            state().review.gWrapUp = true;
-            state().review.gQueue.wrapUp();
-            kk::screenPop(&state().screen);
-        } else if (state().ui.gPauseIndex == 2) {
-            endReview();
-        } else {
-            openSettings();
+        switch (rows[state().ui.gPauseIndex]) {
+            case kk::PauseRow::Continue:
+                kk::screenPop(&state().screen);
+                break;
+            case kk::PauseRow::WrapUp:
+                // REV-05: keep the current item and the items already in progress;
+                // drop the untouched rest and return to the current question.
+                state().review.gWrapUp = true;
+                state().review.gQueue.wrapUp();
+                kk::screenPop(&state().screen);
+                break;
+            case kk::PauseRow::EndSession:
+                endReview();
+                break;
+            case kk::PauseRow::Settings:
+                openSettings();
+                break;
         }
         state().display.gDirty = true;
     }
@@ -599,6 +621,9 @@ void drawPause() {
 
     const int total = static_cast<int>(state().review.gQueue.completedCount() + state().review.gQueue.remaining());
     PauseView view;
+    kk::PauseRow rows[4];
+    pauseRowList(rows);  // clamps gPauseIndex to the drawn rows
+    view.wrapUpShown = pauseWrapUpShown();
     view.selectedIndex = state().ui.gPauseIndex;
     view.completed = static_cast<unsigned>(state().review.gQueue.completedCount());
     view.total = static_cast<unsigned>(total);

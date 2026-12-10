@@ -76,6 +76,12 @@ constexpr SettingChoice kOffOnChoices[] = {
     {"On", 1},
 };
 
+// R14 `rv.nowrap`: 0 shows Wrap up in the pause menu (default), 1 hides it.
+constexpr SettingChoice kWrapUpChoices[] = {
+    {"Shown", 0},
+    {"Hidden", 1},
+};
+
 constexpr SettingChoice kAutoAdvanceChoices[] = {
     {"Off", 0},
     {"0.5 s", 500},
@@ -299,6 +305,8 @@ constexpr SettingDef kSettings[] = {
      "rv.submit", kSubmitChoices, 3, 0, false, nullptr},
     {"R13", kReviews, "Mark correct as wrong", "Backspace marks the answer wrong",
      SettingKind::Toggle, "rv.markwr", kOffOnChoices, 2, 0, true, nullptr},
+    {"R14", kReviews, "Wrap up in pause", "Show Wrap up in the pause menu", SettingKind::Choice,
+     "rv.nowrap", kWrapUpChoices, 2, 0, true, nullptr},
 
     // Lessons
     {"L1", kLessons, "Batch size", "Lessons per batch", SettingKind::Choice, "lessonsz",
