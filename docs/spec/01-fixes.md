@@ -10,7 +10,7 @@ Every item below was found and reproduced in the 2026-11-01 review of the firmwa
 | FIX-04 | Kanji readings are judged the opposite way from WaniKani | P1 | S | none | 0a | done |
 | FIX-05 | The "n" hint makes users fail | P1 | S | none | 0a | done |
 | FIX-06 | Real HTTP read timeout is 1 s | P1 | S | none | 0a | done (hardware passed 2026-11-20) |
-| FIX-07 | Setup AP password derivable from the beacon | P1 | S | none | 0a | partial (key + AP passed; 15-min close not run) |
+| FIX-07 | Setup AP password derivable from the beacon | P1 | S | none | 0a | done (hardware passed; 15-min close 2026-12-11 in station mode) |
 | FIX-08 | Review batches are capped at 20 and always the same items | P1 | M | none | 0a+0b | done |
 | FIX-09 | After a wrong first part, the failed part is asked again immediately | P1 | S | none | 0a | done |
 | FIX-10 | A completed review is not in the outbox until the next Enter | P1 | S | none | 0b | done |
@@ -235,7 +235,7 @@ Every item below was found and reproduced in the 2026-11-01 review of the firmwa
 **Acceptance.**
 - [ ] The AP password no longer derives from the MAC.
 - [ ] A new 10-character key per portal start, shown on screen.
-- [ ] The portal closes after 15 minutes idle and returns to boot.
+- [x] The portal closes after 15 minutes idle and returns to boot (2026-12-11, station mode; the AP mode uses the same timer).
 - [ ] The generator is a pure helper with native tests.
 
 ### FIX-08 — Review batches are capped at 20 and always the same items

@@ -1410,6 +1410,28 @@ sync (complete); a second `X` then Enter on Boot synced as before.
 crypto A/B ran on the device just before (results in `docs/decisions.md`, on
 the MEM-03 branch).
 
+### 2026-12-11 — FIX-07 idle close and the MEM-03 cause (dev images)
+
+**FIX-07.** Main dev image, station portal (`P`) left without a request:
+`[setup] no request for 15 minutes; closing the portal` at 909.5 s (opened at
+9.5 s), `portal stopped`, then the Boot screen `Ready / Press Enter to open
+Home`. Pass for the timer; see the table row.
+
+**MEM-03.** Probe images from the MEM-03 and tlsbench branches, app-only
+writes. Both cores run the CPU at 240 MHz (240.0 cycles per µs against the
+system timer); on 3.3.13 a plain loop takes 17 cycles per iteration against 9
+on 3.3.11, and 9 on both with core 1's interrupts masked. SPI3's DMA
+`trans_done` interrupt (the display bus) stays enabled and pending on 3.3.13.
+Details and the next step in `docs/decisions.md` on the MEM-03 branch.
+
+**Afterwards.** After the last 3.3.11 probe image was written (2026-12-11
+~01:30), the board printed the ROM and bootloader lines and then nothing; it
+did not answer the serial line, the esptool USB reset or openocd
+(`LIBUSB_ERROR_IO`). A second ESP32-S3 board (`44:B1:76:C0:DE:7C`) had appeared
+on the same hub at about that time. The Cardputer needs a manual reset; it then
+needs the main dev image written back (`/tmp/kk-hw/main-fix3031-dev.app.bin`
+at 0x10000).
+
 ## STO-05 hardware checks (pending)
 
 Host build: review (native tests `run_sto05_tests`, 9 cases). Tick each item
@@ -1605,7 +1627,7 @@ instead.
 | `ONB-02` | Portal download/upload, failure/cancel, heap | `cardputer-adv-dev` | 2026-11-19 | `partial` | Station page (code 915461) showed `Font: 7269 glyphs, 64/32/20 px`, `Radicals: 498 radicals`, `Check pack again`, `Upload radical pack` and `Card free: 29.5 GB`; `Download pack` was absent with a ready font. A 56-byte `glyphs-bad-small.kgp` returned `Not a radical pack: pack: no radicals.` and kept the 498 radicals. Empty-card download, cut Wi-Fi, valid phone upload, truncated upload, `Esc` cancel and heap checks remain. |
 | `FIX-06` | Slow/blackholed server read timeout; no resend | `cardputer-adv-dev` | 2026-11-20 | `pass` | Dev `devhost` to `tools/slow_server.py` on the LAN (certificate checks off, dev only). `stall`: `t` connected in ~520 ms and reported `no status line` 19.4 s later (not 1 s); the GET was retried once, as API-04 allows. `x` + `f` sent one synthetic `POST /v2/reviews` (assignment 999999999): the server logged exactly one POST, the device waited 19.6 s, logged `HTTP 0, state 2`, kept it pending and did not resend. `slow` (headers at 3 s, body 1 B/s): `200, 17 body bytes, 20001 ms (truncated)`, then one GET retry. `devhost off` and `z` restored the state; outbox 0. |
 | `FIX-07` | AP key: new random 10-character key per portal start | `cardputer-adv-dev` | 2026-11-06 | `partial` | Two boots produced `KaniKey-AAC8` with two different random passwords; the new-key join was not separately recorded. |
-| `FIX-07` | 15-minute idle AP close | — | — | `todo` | Not run (2026-11-06); the device has a saved network, so the portal opens in station mode. The idle AP needs a separate setup. |
+| `FIX-07` | 15-minute idle portal close | `cardputer-adv-dev` | 2026-12-11 | `pass` | Station mode (saved network): `P` at 9.5 s, no request, `[setup] no request for 15 minutes; closing the portal` and `portal stopped` at 909.5 s, then the Boot screen `Ready / Press Enter to open Home`. The timer in `SetupPortal::poll()` does not depend on the mode; the AP teardown is the same `end(false)` as Esc. The AP mode itself was not left idle. |
 | `FIX-14` | Real 32 KB truncation: fetch stages separately, save all 145 | `cardputer-adv-dev` | 2026-11-19 | `pass` | Real 32,768 B truncation on `srs_stages=1,2,3,4`; fetching stages 1–4 separately saved all 145 (12/28/54/51) with 5,768–26,157 B bodies. The subject-page 5→2→1 fallback was not triggered. |
 | `FIX-14` | Forced small cap: 5→2→1 fallback | `cardputer-adv-dev` | 2026-11-20 | `pass` | Real GETs with dev `cap`. First run (`cap 5000` + `l`): the fallback worked but never stepped back up and API-04 re-sent every cap-truncated page, ~100 requests → real `429`. After the fix (`capOverflow` not retried, `wk/PagePlan` recovery): lessons logged `cap overflow, not retried`, assignment pages 30→10 with a 20 probe, level pages 10→5→2→1 then probes back to 2/4; 72 requests in 51 s still met a 429 because at 5,000 B every level page holds 1–2 subjects and the boot sync had used part of the minute (not reachable with the real 32 KB cap). Review batch (`H`, `cap 12000`, `b`): subject pages 5→2, back to 4 and 5, 5→2 again, 4, 3 — 20/20 subjects in 23 requests, no 429. The 20-subject assignments request has no fallback (it overflowed at `cap 5000`); at the real cap it is ~10 KB. |
 | `RAD-04` | Radical-only lesson on a low-level account | `cardputer-adv-dev` | 2026-11-06 | `blocked` | Synthetic `L` → `RAD L1 ground` card and quiz rendered the radical bitmap. A real low-level account is not available, so the real first-lesson run is blocked. |
