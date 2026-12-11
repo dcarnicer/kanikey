@@ -9,8 +9,8 @@ The documentation still describes the design mockups rather than the device: `do
 | DOC-03 | `decisions.md` entries | P2 | S | REV-02, LES-01…LES-03, SPEED-06 | any | review (2026-11-19: entries and supersede notes in place, including SPEED-06) |
 | DOC-04 | ROADMAP round 2 | P2 | S | none | any | review |
 | DOC-05 | Hardware check log template | P3 | S | none | any | review (2026-11-19: table filled from the v1 pass) |
-| ONB-01 | Split the visual pack | P2 | M | none | 2 (after ARCH-01) | review (2026-11-19: merged; hardware pending) |
-| ONB-02 | Pack from the setup portal | P2 | L | ONB-01, FIX-01 | 2 (after ONB-01) | review (2026-11-19: merged; hardware pending) |
+| ONB-01 | Split the visual pack | P2 | M | none | 2 (after ARCH-01) | partial (2026-11-19: v1 combined pack fallback and About Font/Rad lines passed; split packs, missing-radical boot, uploads not run) |
+| ONB-02 | Pack from the setup portal | P2 | L | ONB-01, FIX-01 | 2 (after ONB-01) | partial (2026-11-19: station page, no Download with font ready, bad radical upload refused; download, valid/truncated upload, Esc, heap not run) |
 | ONB-03 | `setup.md` for non-developers | P3 | S | ONB-01, ONB-02, FIX-01 | any | review (docs coherent; tagged release + hardware pending) |
 
 **Implementation (2026-11-19, ONB-01).** Pack v2 uses the reserved header word

@@ -4,13 +4,13 @@ The README promise is "open it, the pending review appears, type, close". Today 
 
 | ID | Title | Priority | Size | Depends on | Wave | Status |
 |---|---|---|---|---|---|---|
-| SPEED-01 | Submission policy | P1 | M | FIX-10 | 2 | review (2026-11-19: merged; hardware pending) |
-| SPEED-02 | Quick and full sync | P1 | M | none | 2 | review (2026-11-19: merged; auto sync + on-demand Wi-Fi; smoke partial) |
-| SPEED-03 | Background (non-modal) sync | P1 | L | SPEED-02 | 2 (after 02) | review (2026-11-19: merged; auto sync + on-demand Wi-Fi; smoke partial) |
-| SPEED-04 | Prefetch the review batch | P2 | M | SPEED-02, SPEED-03 | 2 (after 02/03) | review (2026-11-19: merged; auto sync + on-demand Wi-Fi; smoke partial) |
-| SPEED-05 | TLS keep-alive (spike, then implement) | P2 | L | none | 2 | review (2026-11-19: re-landed with the idle-age fix; manual sync passed) |
-| SPEED-06 | Light sleep before deep sleep (spike first) | P2 | M | SPEED-01 (for `endReview(send)`) | 2 | review (2026-11-19: merged; hardware spike pending) |
-| SPEED-07 | Home updates over time | P2 | S | none | 2 | review (2026-11-19: merged; hardware check pending) |
+| SPEED-01 | Submission policy | P1 | M | FIX-10 | 2 | partial (2026-11-20: Immediately, offline queue, Esc stop and pending passed, synthetic + devhost; Every 5 and moved-up count not run) |
+| SPEED-02 | Quick and full sync | P1 | M | none | 2 | partial (2026-11-19: auto quick sync and recent-cache skip passed; cold/deep-sleep wake, full sync, untrusted clock not run) |
+| SPEED-03 | Background (non-modal) sync | P1 | L | SPEED-02 | 2 (after 02) | partial (2026-11-19: auto quick sync steps logged; Home sync n/m, Esc/Enter mid-sync and failure on Home not run) |
+| SPEED-04 | Prefetch the review batch | P2 | M | SPEED-02, SPEED-03 | 2 (after 02/03) | partial (2026-11-19: on-demand fetch passed; prefetch fill, Enter without a fetch screen, battery skip, heap return not run) |
+| SPEED-05 | TLS keep-alive (spike, then implement) | P2 | L | none | 2 | partial (2026-11-19: one session over 35 requests, chunked, min heap 22.8 KB passed; spike numbers, timing, dropped-connection retry not run) |
+| SPEED-06 | Light sleep before deep sleep (spike first) | P2 | M | SPEED-01 (for `endReview(send)`) | 2 | partial (2026-11-20: 10 s light-sleep timer wake passed; key/G0 wake, current, first key, release USB detection not run) |
+| SPEED-07 | Home updates over time | P2 | S | none | 2 | partial (2026-12-11: 60 s Home tick passed, offline age 1m to 2m; bucket crossing and battery refresh not run) |
 
 **Re-landed (2026-11-19, SPEED-05).** The keep-alive/chunked implementation
 was merged, stalled at `Outbox` on hardware, reverted, and then re-landed with
@@ -104,12 +104,12 @@ Offline: the first failed send stops the loop (as `flushOutbox()` does at `:1172
 **Docs.** `ux.md` §5.7 (sending line and hint), §5.4 (review hint), §4.2 (completed → outbox); `api-sync.md` §5.4 (`item_complete`) and §6.2 (when a flush runs); `decisions.md` new dated entry (submissions are deferred by default); `ROADMAP.md`.
 
 **Acceptance.**
-- [ ] The setting exists with the three values and defaults to At session end.
+- [x] The setting exists with the three values and defaults to At session end.
 - [ ] With the default, `Enter` after an item performs no POST and the item is in the outbox.
-- [ ] The summary shows `Sending n/m` with a bar; `Esc` stops it and the rest stays pending.
+- [x] The summary shows `Sending n/m` with a bar; `Esc` stops it and the rest stays pending.
 - [ ] `N items moved up` counts every item sent in the session, not only the last one.
-- [ ] Immediately reproduces today's behaviour; `Ambiguous`/reconcile is untouched.
-- [ ] `pio test -e native`, `pio run -e cardputer-adv` and `-dev` pass.
+- [x] Immediately reproduces today's behaviour; `Ambiguous`/reconcile is untouched.
+- [x] `pio test -e native`, `pio run -e cardputer-adv` and `-dev` pass.
 
 ### SPEED-02 — Quick and full sync
 
@@ -143,9 +143,9 @@ Offline: the first failed send stops the loop (as `flushOutbox()` does at `:1172
 - [ ] A wake from deep sleep with a fresh cache does not run the full sync.
 - [ ] `/user` is skipped on a warm quick sync and fetched on a cold power-on or after 6 h.
 - [ ] Full sync runs after the interval and on Sync now.
-- [ ] A sync less than 5 min old is skipped and Home shows the cache.
+- [x] A sync less than 5 min old is skipped and Home shows the cache.
 - [ ] A v11 cache still loads with the three times defaulted to `savedAt`.
-- [ ] Native tests and both builds pass.
+- [x] Native tests and both builds pass.
 
 ### SPEED-03 — Background (non-modal) sync
 
@@ -182,7 +182,7 @@ Offline: the first failed send stops the loop (as `flushOutbox()` does at `:1172
 - [ ] Manual Sync now still shows the six-row screen with `Esc` cancel.
 - [ ] A failure stops the job and appears on Home under the existing priority rules.
 - [ ] Nothing is drawn over Settings, Pause, Outbox, Firmware or a review.
-- [ ] Native tests and both builds pass.
+- [x] Native tests and both builds pass.
 
 ### SPEED-04 — Prefetch the review batch
 
@@ -213,7 +213,7 @@ Offline: the first failed send stops the loop (as `flushOutbox()` does at `:1172
 - [ ] Prefetch is skipped below 20 % on battery and when the cached batch is full.
 - [ ] A failed prefetch keeps the previous cache; the batch is not cleared.
 - [ ] Heap after the sync is back to the pre-sync level (batch evicted).
-- [ ] Native tests and both builds pass.
+- [x] Native tests and both builds pass.
 
 ### SPEED-05 — TLS keep-alive (spike, then implement)
 
@@ -242,11 +242,11 @@ Offline: the first failed send stops the loop (as `flushOutbox()` does at `:1172
 
 **Acceptance.**
 - [ ] The spike numbers are recorded in `docs/hardware.md`.
-- [ ] A sync uses one TLS connection (one handshake in the log).
-- [ ] A chunked response parses correctly; the decoder is native-tested.
+- [x] A sync uses one TLS connection (one handshake in the log).
+- [x] A chunked response parses correctly; the decoder is native-tested.
 - [ ] A 10-request sync takes ≤ 50 % of today's time; minimum free heap ≥ 20 KB.
 - [ ] A dropped reused connection retries once on a new one, then reports the error.
-- [ ] Native tests and both builds pass.
+- [x] Native tests and both builds pass.
 
 ### SPEED-06 — Light sleep before deep sleep (spike first)
 
@@ -282,7 +282,7 @@ Offline: the first failed send stops the loop (as `flushOutbox()` does at `:1172
 - [ ] Deep sleep still happens after "Sleep after"; a timer wake checks the deadline.
 - [ ] "After 10 min" ends the session, sends nothing from the half-typed item and deep-sleeps.
 - [ ] "Never" keeps today's behaviour.
-- [ ] Native tests and both builds pass.
+- [x] Native tests and both builds pass.
 
 ### SPEED-07 — Home updates over time
 
@@ -311,4 +311,4 @@ Offline: the first failed send stops the loop (as `flushOutbox()` does at `:1172
 - [ ] `Next review` moves to the next bucket when the current one passes.
 - [ ] The battery percentage refreshes without input.
 - [ ] Nothing is redrawn while Settings, Pause, Outbox or a review is open.
-- [ ] Native tests and both builds pass.
+- [x] Native tests and both builds pass.

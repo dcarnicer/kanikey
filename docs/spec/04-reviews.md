@@ -4,18 +4,18 @@ These fourteen tasks turn the review session into a configurable, WaniKani-faith
 
 | ID | Title | Priority | Size | Depends on | Wave | Status |
 |---|---|---|---|---|---|---|
-| REV-01 | Show all accepted answers on feedback | P1 | S | ARCH-01, ARCH-02 | 2 | review (2026-11-19: merged; hardware pending) |
-| REV-02 | Typo policy | P1 | S | FIX-03, ARCH-01, ARCH-02 | 2 | review (2026-11-19: merged; hardware pending) |
-| REV-03 | Useful wrong-answer line | P2 | S | ARCH-01 | 2 | review (2026-11-19: merged; hardware pending) |
-| REV-04 | Wrong-answer actions | P2 | M | ARCH-01, ARCH-02, ARCH-03 | 2 | review (2026-11-19: merged; hardware pending) |
+| REV-01 | Show all accepted answers on feedback | P1 | S | ARCH-01, ARCH-02 | 2 | partial (2026-12-11: all accepted meanings, faint synonyms, hint line, じん、にん passed; real on/kun grouping, lesson-quiz layout not seen) |
+| REV-02 | Typo policy | P1 | S | FIX-03, ARCH-01, ARCH-02 | 2 | partial (2026-12-11: Default Close: and Strict CHECK with retry passed; lesson-quiz repeat not run) |
+| REV-03 | Useful wrong-answer line | P2 | S | ARCH-01 | 2 | done (2026-11-19: merged; hardware passed 2026-12-11) |
+| REV-04 | Wrong-answer actions | P2 | M | ARCH-01, ARCH-02, ARCH-03 | 2 | partial (2026-12-11: C, A, shortcut bar, help, inert on warnings passed; journal and practice checks not run) |
 | REV-05 | Wrap up | P2 | M | ARCH-01 | 2 | done (2026-11-19: merged; hardware passed 2026-12-11) |
-| REV-06 | Auto-advance on correct | P2 | S | ARCH-01, ARCH-02 | 2 | review (2026-11-19: merged; hardware pending) |
+| REV-06 | Auto-advance on correct | P2 | S | ARCH-01, ARCH-02 | 2 | partial (2026-12-11: R8 2 s advance, typed-key carry, no advance on wrong/CHECK, Tab/Pause cancel passed; blank-screen guard not run) |
 | REV-07 | Details on wrong | P3 | S | ARCH-01, ARCH-02 | 2 | done (2026-11-19: merged; hardware passed 2026-12-11) |
-| REV-08 | More review orders | P2 | L | ARCH-01, ARCH-02, ARCH-03; SPEED-05 for option B | 2 | review (2026-11-19: merged; hardware pending) |
-| REV-09 | Back-to-back | P2 | S | ARCH-01, ARCH-02 | 2 | review (2026-11-19: merged; 2026-11-20: R4 Random per item and R5 Off by default; hardware pending) |
-| REV-10 | Input editing | P2 | M | ARCH-01 | 2 | review (2026-11-19: merged; hardware pending) |
-| REV-11 | Richer session summary | P2 | M | ARCH-01, SPEED-01 | 2 | review (2026-11-19: merged; hardware pending) |
-| REV-12 | Minimal header | P3 | S | ARCH-01, ARCH-02 | 2 | review (2026-11-19: merged; hardware pending) |
+| REV-08 | More review orders | P2 | L | ARCH-01, ARCH-02, ARCH-03; SPEED-05 for option B | 2 | partial (2026-11-19: Oldest available fetched 464 assignments, 20 chosen; visible order, fallback, cached-offline not run) |
+| REV-09 | Back-to-back | P2 | S | ARCH-01, ARCH-02 | 2 | done (2026-11-19: merged; 2026-11-20: R4 Random per item and R5 Off by default; hardware passed 2026-11-20) |
+| REV-10 | Input editing | P2 | M | ARCH-01 | 2 | done (2026-11-19: merged; hardware passed 2026-11-20, owner on the keys) |
+| REV-11 | Richer session summary | P2 | M | ARCH-01, SPEED-01 | 2 | partial (2026-12-11: list, navigation, R next batch passed with the test server; real SRS a -> b stages not seen) |
+| REV-12 | Minimal header | P3 | S | ARCH-01, ARCH-02 | 2 | done (2026-11-19: merged; hardware passed 2026-11-20) |
 | REV-13 | Mark a correct answer wrong | P3 | M | REV-04, ARCH-01, ARCH-02 | 2 | done (2026-11-23: code + native tests; merged 2026-12-10; hardware passed 2026-12-11) |
 | REV-14 | Hide Wrap up | P3 | S | REV-05, ARCH-02 | 2 | done (2026-12-10: code + native tests; hardware passed) |
 
@@ -142,12 +142,12 @@ catalog, R3 grouping, fallback and cached checks remain on hardware.
 **Docs.** `docs/ux.md` §5.5 and §5.10; `ROADMAP.md` review row.
 
 **Acceptance.**
-- [ ] 作文 feedback shows all accepted meanings, not only the primary.
-- [ ] User synonyms follow the answers in faint, with no doubled separators.
+- [x] 作文 feedback shows all accepted meanings, not only the primary.
+- [x] User synonyms follow the answers in faint, with no doubled separators.
 - [ ] Kanji readings are grouped by on'yomi/kunyomi when the type is parsed; other items stay flat.
 - [ ] Both columns stay inside their width over two lines and end with `…` when truncated.
 - [ ] The lesson quiz uses the same layout.
-- [ ] Native tests pass and the release/dev builds report flash and RAM.
+- [x] Native tests pass and the release/dev builds report flash and RAM.
 
 ### REV-02 — Typo policy
 
@@ -175,11 +175,11 @@ catalog, R3 grouping, fallback and cached checks remain on hardware.
 **Docs.** `docs/decisions.md` (new 2026-11-01 entry); `docs/ux.md` §5.5 and §5.10; `ROADMAP.md`.
 
 **Acceptance.**
-- [ ] Default: a close meaning is CORRECT with `Close: <answer>` and does not change accuracy.
-- [ ] Strict: the same input is CHECK, the message has no answer, and retry works.
+- [x] Default: a close meaning is CORRECT with `Close: <answer>` and does not change accuracy.
+- [x] Strict: the same input is CHECK, the message has no answer, and retry works.
 - [ ] The lesson quiz follows the same setting.
-- [ ] The superseding decisions entry exists and is dated.
-- [ ] Native tests pass; builds report flash and RAM.
+- [x] The superseding decisions entry exists and is dated.
+- [x] Native tests pass; builds report flash and RAM.
 
 ### REV-03 — Useful wrong-answer line
 
@@ -205,10 +205,10 @@ catalog, R3 grouping, fallback and cached checks remain on hardware.
 **Docs.** `docs/ux.md` §5.5.
 
 **Acceptance.**
-- [ ] Incorrect feedback shows a hint or the user's note, not the checker message.
-- [ ] Warning feedback still shows the checker message.
-- [ ] Correct feedback still shows the user note and the close note.
-- [ ] Native tests pass.
+- [x] Incorrect feedback shows a hint or the user's note, not the checker message.
+- [x] Warning feedback still shows the checker message.
+- [x] Correct feedback still shows the user note and the close note.
+- [x] Native tests pass.
 
 ### REV-04 — Wrong-answer actions
 
@@ -237,11 +237,11 @@ catalog, R3 grouping, fallback and cached checks remain on hardware.
 **Docs.** `docs/ux.md` §5.5 (keys and bar), §5.6; `ROADMAP.md`.
 
 **Acceptance.**
-- [ ] C accepts the failed part and the item completes/submits only when all parts are done.
-- [ ] A returns the failed part to the queue without a mistake count.
+- [x] C accepts the failed part and the item completes/submits only when all parts are done.
+- [x] A returns the failed part to the queue without a mistake count.
 - [ ] C/A are inert on warnings and correct feedback.
-- [ ] The shortcut bar and help list the actions.
-- [ ] Native tests pass.
+- [x] The shortcut bar and help list the actions.
+- [x] Native tests pass.
 
 ### REV-05 — Wrap up
 
@@ -300,11 +300,11 @@ catalog, R3 grouping, fallback and cached checks remain on hardware.
 **Docs.** `docs/ux.md` §5.5 (make the auto-advance default and delay explicit); `ROADMAP.md`.
 
 **Acceptance.**
-- [ ] A correct answer advances after the R8 delay; with R8 Off it waits for Enter.
-- [ ] Typing a letter during correct feedback advances and feeds the letter.
-- [ ] Wrong and warning feedback never auto-advance.
+- [x] A correct answer advances after the R8 delay; with R8 Off it waits for Enter.
+- [x] Typing a letter during correct feedback advances and feeds the letter.
+- [x] Wrong and warning feedback never auto-advance.
 - [ ] Details/pause/settings/blank cancel the timer.
-- [ ] Setting Off restores the current behaviour.
+- [x] Setting Off restores the current behaviour.
 
 ### REV-07 — Details on wrong
 
@@ -368,7 +368,7 @@ catalog, R3 grouping, fallback and cached checks remain on hardware.
 - [ ] Each named order is visible and native-tested.
 - [ ] Type order is stable inside the chosen order.
 - [ ] A failed due-list request falls back to Account order without blocking.
-- [ ] The request count, page size and heap cost are logged and documented.
+- [x] The request count, page size and heap cost are logged and documented.
 - [ ] Cached/offline sessions still start.
 
 ### REV-09 — Back-to-back
@@ -400,11 +400,11 @@ catalog, R3 grouping, fallback and cached checks remain on hardware.
 **Docs.** `docs/ux.md` §5.4 (part order); `ROADMAP.md`.
 
 **Acceptance.**
-- [ ] On is byte-for-byte today's order for the existing queue tests.
-- [ ] Off interleaves items and keeps completed parts.
-- [ ] The last part still completes immediately.
-- [ ] A single-item queue cannot stall.
-- [ ] Native tests pass.
+- [x] On is byte-for-byte today's order for the existing queue tests.
+- [x] Off interleaves items and keeps completed parts.
+- [x] The last part still completes immediately.
+- [x] A single-item queue cannot stall.
+- [x] Native tests pass.
 
 ### REV-10 — Input editing
 
@@ -432,11 +432,11 @@ catalog, R3 grouping, fallback and cached checks remain on hardware.
 **Docs.** `docs/ux.md` §3.4 (repeat is now actually wired) and §5.4 (editing); `ROADMAP.md`.
 
 **Acceptance.**
-- [ ] Held Backspace repeats at 400/120 ms and stops on release.
-- [ ] Fn/Ctrl+Backspace clears the active field.
-- [ ] Reading Backspace removes kana units, including the `nn`/`n'` cases.
-- [ ] Answers never exceed 64 bytes, including serial input.
-- [ ] Lesson quiz behaviour matches; native tests pass.
+- [x] Held Backspace repeats at 400/120 ms and stops on release.
+- [x] Fn/Ctrl+Backspace clears the active field.
+- [x] Reading Backspace removes kana units, including the `nn`/`n'` cases.
+- [x] Answers never exceed 64 bytes, including serial input.
+- [x] Lesson quiz behaviour matches; native tests pass.
 
 ### REV-11 — Richer session summary
 
@@ -466,12 +466,12 @@ catalog, R3 grouping, fallback and cached checks remain on hardware.
 **Docs.** `docs/ux.md` §5.7; `ROADMAP.md`.
 
 **Acceptance.**
-- [ ] The mistakes row opens a list with character, meaning, reading and wrong answers.
-- [ ] Down/Tab/Up/Esc navigate; Enter still goes Home.
-- [ ] R starts another batch only when due reviews remain.
+- [x] The mistakes row opens a list with character, meaning, reading and wrong answers.
+- [x] Down/Tab/Up/Esc navigate; Enter still goes Home.
+- [x] R starts another batch only when due reviews remain.
 - [ ] Stage changes come from every completed item via SPEED-01; unknown stages show `pending` or are omitted consistently.
-- [ ] The list fits the 240×135 screen with three rows and a counter.
-- [ ] Native tests pass.
+- [x] The list fits the 240×135 screen with three rows and a counter.
+- [x] Native tests pass.
 
 ### REV-12 — Minimal header
 
@@ -497,10 +497,10 @@ catalog, R3 grouping, fallback and cached checks remain on hardware.
 **Docs.** `docs/ux.md` §5.4 (header options); `ROADMAP.md`.
 
 **Acceptance.**
-- [ ] SRS+accuracy keeps `SRS 3 86%`; Minimal hides it and nothing else.
-- [ ] The counter and progress bar stay correct in both modes.
-- [ ] The setting persists in NVS and applies without a reboot.
-- [ ] Hardware screenshots are attached to the review.
+- [x] SRS+accuracy keeps `SRS 3 86%`; Minimal hides it and nothing else.
+- [x] The counter and progress bar stay correct in both modes.
+- [x] The setting persists in NVS and applies without a reboot.
+- [x] Hardware screenshots are attached to the review.
 
 ### REV-13 — Mark a correct answer wrong
 
