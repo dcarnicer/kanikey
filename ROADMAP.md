@@ -5,7 +5,7 @@ Status snapshot: **2026-12-10** (the hardware-pass text below is from
 cache, the `efontJA_16` removal and the first full v1 hardware pass landed, not
 the original product plan.
 
-Since 2026-11-20: v0.2.0 shipped; the firmware moved to Arduino-ESP32 3.3.11
+Since 2026-11-20: v0.2.0 shipped (v0.3.0 on 2026-12-11); the firmware moved to Arduino-ESP32 3.3.11
 with a memory-tuned core (MEM-01/02, the MEM-1x quick wins, MEM-20/21/30/33);
 all working state, settings and credentials moved to the SD card under
 `/kanikey/` with a one-time migration (STO-01…STO-05, device-checked except
@@ -157,7 +157,10 @@ Working on hardware:
   manifest and bootloader rollback; Settings › Firmware and About expose it.
 
 Released **v0.2.0** on 2026-11-20 (`docs/releases/v0.2.0.md`); OTA from
-GitHub verified on the device.
+GitHub verified on the device. Released **v0.3.0** on 2026-12-11
+(`docs/releases/v0.3.0.md`; release image 1,895,824 B, assets and checksums
+verified). A v0.2.0 device moves to it by USB once (Arduino-ESP32 2.0.17 → 3);
+the on-device OTA install of v0.3.0 is not checked yet.
 
 Build on 2026-12-10 (main, Arduino 3.3.11 tuned core): **release 1,816,543 B
 / 3,145,728 B (57.7%)**, static RAM 96,708 B (29.5%); **dev 1,908,063 B

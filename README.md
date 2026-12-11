@@ -2,8 +2,8 @@
 
 **A pocket-sized review terminal for WaniKani, built for the M5Stack Cardputer ADV.**
 
-> **Status: firmware preview — offline cache, lessons and OTA release path
-> (2026-11-19).**
+> **Status: firmware preview — v0.3.0 released 2026-12-11 (state on the
+> microSD card, Arduino-ESP32 3; notes in `docs/releases/v0.3.0.md`).**
 > The Cardputer ADV shows a live Home from `/user` + `/summary`, fetches a
 > 20-item due batch, runs a typed meaning/reading session and submits completed
 > items with `POST /v2/reviews` (201). Review order follows the account's
