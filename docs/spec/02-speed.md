@@ -4,7 +4,7 @@ The README promise is "open it, the pending review appears, type, close". Today 
 
 | ID | Title | Priority | Size | Depends on | Wave | Status |
 |---|---|---|---|---|---|---|
-| SPEED-01 | Submission policy | P1 | M | FIX-10 | 2 | partial (2026-11-20: Immediately, offline queue, Esc stop and pending passed, synthetic + devhost; Every 5 and moved-up count not run) |
+| SPEED-01 | Submission policy | P1 | M | FIX-10 | 2 | partial (2026-12-11: Every 5 passed, synthetic + devhost: no POST for items 1-4, five POSTs when the 5th was advanced, the rest at session end; the moved-up count was not checked because the test server returns no SRS stage; 2026-11-20: Immediately, offline queue, Esc stop and pending passed) |
 | SPEED-02 | Quick and full sync | P1 | M | none | 2 | partial (2026-11-19: auto quick sync and recent-cache skip passed; cold/deep-sleep wake, full sync, untrusted clock not run) |
 | SPEED-03 | Background (non-modal) sync | P1 | L | SPEED-02 | 2 (after 02) | partial (2026-11-19: auto quick sync steps logged; Home sync n/m, Esc/Enter mid-sync and failure on Home not run) |
 | SPEED-04 | Prefetch the review batch | P2 | M | SPEED-02, SPEED-03 | 2 (after 02/03) | partial (2026-11-19: on-demand fetch passed; prefetch fill, Enter without a fetch screen, battery skip, heap return not run) |

@@ -1368,7 +1368,7 @@ the 2026-12-10 MEM-03 table).**
 | Piece | Result |
 |---|---|
 | MEM-22 | partial: detail released (+24 KB), card read (`from batch file`), no repeat, heap returns, lessons pages show; the v14 refusal line was not captured |
-| MEM-32 | partial: idle off 60/30 s, rejoin and fast rejoin (1.7 s), send after idle off, portal keeps the link pass; `off before light sleep` not run |
+| MEM-32 | pass: idle off 60/30 s, rejoin and fast rejoin (1.7 s), send after idle off, portal keeps the link; `[wifi] off before light sleep` seen on 2026-12-11 (`off before deep sleep` not captured) |
 | FIX-29 | pass for the reading CORRECT and meaning NOT QUITE frames; 小学生 case not run |
 | Latin-1 | pass after the seed fix: `cancion` accepted, `canción` drawn with its accent |
 
@@ -1446,6 +1446,62 @@ were normal, so the cause is not known.
 
 **Afterwards.** Main dev image (`39b2509`) written back app-only, sync
 complete (488 reviews, 115 lessons), outbox 0, `Z 120`, recorder stopped.
+
+### 2026-12-11 — SPEED-01 `Every 5` and MEM-32 `off before light sleep` (dev image, main `39b2509`)
+
+Same board, no reflash. Log server `tools/slow_server.py log --port 8443`,
+`devhost` to the Mac, synthetic cache (`C`); nothing went to WaniKani.
+
+**SPEED-01 `Every 5`.** R12 set to `Every 5` in Settings > Reviews, a review
+started with `v` (8 items, 日 日本 今夜 写真 理由 歌 人 and the radical).
+- Items 1 to 4 completed (assignments 1001, 1008, 1006, 1002): `[outbox]
+  queued seq 1..4`, `o` read 4 items all `state 0`, and the log server had no
+  request.
+- The 5th item (人 reading `jin`, assignment 1004) was queued at 264.1 s. Still no
+  request after the answer was checked. After Enter, 1.9 s later, the link was
+  rejoined (`[wifi] rejoin after idle off`, `fast rejoin ch 6 ok (1202 ms)`) and
+  the server logged five POSTs between 14:13:26.589 and 14:13:29.455
+  (1001, 1008, 1006, 1002, 1004), about 0.7 s apart. `o` then read 0 items.
+- Items 6 and 7 (1007, 1005) completed with no request (server count stayed
+  5; not checked with `o`). The 8th (1003) ended the session; the summary
+  send loop posted 1007, 1005, 1003 at 14:14:29.975 to 14:14:31.421
+  (`[outbox] sent assignment … (200)` x3, `session close after 3 requests`).
+  Summary: `8 REVIEWS 94% 4m`, `1 mistake`, `All reviews sent`,
+  `History 18 reviews, 89%`. The server saw each of the eight assignments once.
+- The summary read `No stage changes`, not `N items moved up`: the log server
+  answers `{}`, which carries no SRS stage, so the moved-up count could not be
+  checked (as for REV-11).
+- Only the first POST of the first batch has an `[outbox] sent` line in the
+  serial log (268.1 s); the server shows the other four. The log of the batch
+  was thin, possibly because the loop draws and pumps keys; not looked into.
+- Test-data notes: `konya` is こにゃ, so the reading check for 今夜 answered
+  `Use n' before a vowel or y`; `konnya` was marked `NOT QUITE`; `kon'ya` passed.
+  人 takes a meaning and a reading (`jin` or `nin`).
+- Restored: R12 back to `At session end`; `X`, `o` read 0 items, `devhost off`
+  (`api.wanikani.com:443`), `w`, `K s`: sync complete (488 reviews due, 115
+  lessons), Home `Synced 14:15`, `o` 0 items.
+
+**MEM-32 `off before light sleep`.** `Z 120` (the default; no value shorter than
+the 60 s blank was needed), `O` (dev force battery), a key, then `w` at 483.8 s
+(link up 485.6 s). No further key.
+- 543.9 s: `[power] blank after 60001 ms idle`, `[heap] wifi off free 158456`,
+  `[wifi] off before light sleep`, `[power] light sleep: idle 60014 ms, timer
+  59986 ms`, then one `STA.cpp:540 disconnect(): STA disconnect failed! 0x3001
+  ESP_ERR_WIFI_NOT_INIT` from the board's own radio stop. The idle off at 60 s
+  would have come at about 545.6 s, so the sleep path ran first. No `[http]
+  session close` line: no WkClient session was open to close.
+- 603.8 s, when the timer ended: the USB port dropped (the deep-sleep deadline
+  of 120 s was reached; the `off before deep sleep` line was not captured
+  because the CDC was already gone). The board did not come back: no KaniKey
+  port for more than 2 min. A key press is needed to wake it, as designed (no
+  reminder timer is armed).
+- Not seen: the `[wifi] off before deep sleep` line, and a key wake after
+  light sleep.
+
+**Afterwards.** The board is left in deep sleep, so the owner must press a key.
+Settings in NVS: R12 `At session end`, sleep 120 s (`Z 120` before the test);
+`O` and `devhost` are RAM only and clear at the wake. The recorder and the log
+server were stopped before the wake, so no `Z 0` is sent on the next boot.
 
 ## STO-05 hardware checks (pending)
 
@@ -1611,7 +1667,7 @@ instead.
 | `FIX-24c` | Wi-Fi upload: `S` + `curl -T` 64 KB | `cardputer-adv-dev` | 2026-11-19 | `pass` | `S` plus `curl -T` wrote `/kanikey/test-upload.bin`; `[asset] done 65536/65536`. The pack-path power-cut check is separate. |
 | `FIX-20` | Bad first boot / two-strike rollback | `cardputer-adv-dev` + `cardputer-adv-badapi` | 2026-11-20 | `pass` | Over the air from `tools/ota_local.py` (dev `U`/`F`/`I`). First run exposed a bug: the new image cleared the install record on its first boot, so after `r` the bootloader rolled back to 0.1.0 silently and no strike was counted. Fixed (record kept until `markValid()`). Re-run: `v0.1.2 installed over the air in app1`, `first boot … valid after an API success or 10 minutes`, every request `dev fail-api`; `r` → `v0.1.2 did not start in app1: back on 0.1.0`, `rollback count 1: still offered`; second install + `r` → `rollback count 2: blacklisted`, `not offering v0.1.2 again`, and `F` → `Previous update failed: v0.1.2`. Good path: a 0.1.1 dev image `marked valid after boot (API success)` 5.7 s after boot and stayed on 0.1.1 across a restart with no rollback lines. Restored 0.1.0 by USB, default manifest URL, record cleared. |
 | `FIX-20` | Bad first boot / two-strike rollback | `cardputer-adv-dev` + `cardputer-adv-badapi` | 2026-11-20 | `pass` | Over the air from `tools/ota_local.py` (dev `U`/`F`/`I`). First run exposed a bug: the new image cleared the install record on its first boot, so after `r` the bootloader rolled back to 0.1.0 silently and no strike was counted. Fixed (record kept until `markValid()`). Re-run: `v0.1.2 installed over the air in app1`, `first boot … valid after an API success or 10 minutes`, every request `dev fail-api`; `r` → `v0.1.2 did not start in app1: back on 0.1.0`, `rollback count 1: still offered`; second install + `r` → `rollback count 2: blacklisted`, `not offering v0.1.2 again`, and `F` → `Previous update failed: v0.1.2`. Good path: a 0.1.1 dev image `marked valid after boot (API success)` 5.7 s after boot and stayed on 0.1.1 across a restart with no rollback lines. Restored 0.1.0 by USB, default manifest URL, record cleared. |
-| `SPEED-01` | Submission policy: `Sending n/12`, Esc stop, pending count, next sync | `cardputer-adv-dev` | 2026-11-20 | `partial` | Synthetic cache + `devhost` to a local log server (no WaniKani writes). R12 `Immediately`: each completed item was posted at once (1005 at 16:23:16, 1004 at 16:23:26). After `d` (Wi-Fi off) the next four failed fast (`connect failed after 16 ms`, `HTTP 0, state 0`) and stayed queued; the summary read `6 REVIEWS 100% 1m`, `0 mistakes`, `4 pending`, `History 14 reviews, 86%`. `w` + `f` sent the four (`0 pending`); the server saw each of the six exactly once. The at-session-end send loop is covered by the REV-11 run (six POSTs, `All reviews sent`). Esc during `Sending n/N` needs a physical key (serial input is not read during the loop); `Every 5` not run. Esc (owner, 2026-11-20): synthetic session, `slow_server.py slow` (5 s per POST); four POSTs went out, Esc stopped the loop after the request in flight, summary `2 pending` (attempts 0); both cleared with `z` before any real sync. |
+| `SPEED-01` | Submission policy: `Sending n/12`, Esc stop, pending count, next sync | `cardputer-adv-dev` | 2026-12-11 | `partial` | Synthetic cache + `devhost` to a local log server (no WaniKani writes). R12 `Immediately`: each completed item was posted at once (1005 at 16:23:16, 1004 at 16:23:26). After `d` (Wi-Fi off) the next four failed fast (`connect failed after 16 ms`, `HTTP 0, state 0`) and stayed queued; the summary read `6 REVIEWS 100% 1m`, `0 mistakes`, `4 pending`, `History 14 reviews, 86%`. `w` + `f` sent the four (`0 pending`); the server saw each of the six exactly once. The at-session-end send loop is covered by the REV-11 run (six POSTs, `All reviews sent`). Esc during `Sending n/N` needs a physical key (serial input is not read during the loop); `Every 5` passed on 2026-12-11 (section 2026-12-11 SPEED-01 and MEM-32 above: no POST for items 1 to 4, five POSTs after the 5th item was advanced, the rest at session end); the moved-up count was not shown (the test server returns no stage). Esc (owner, 2026-11-20): synthetic session, `slow_server.py slow` (5 s per POST); four POSTs went out, Esc stopped the loop after the request in flight, summary `2 pending` (attempts 0); both cleared with `z` before any real sync. |
 | `SPEED-02/03/04` | Quick/full sync, non-modal Home, prefetch | `cardputer-adv-dev` | 2026-11-19 | `partial` | Auto quick sync logged the step transitions, `/v2/summary` and `[sync] complete`; a recent cache skipped the sync; the first on-demand lesson/review fetch joined Wi-Fi. Remaining: cold vs deep-sleep request list/time to Home, Home `sync n/m`, `Esc`/`Enter` mid-sync, a full auto sync with prefetch, untrusted clock. |
 | `SPEED-05` | Keep-alive/chunked transport; idle-age underflow fix | `cardputer-adv-dev` | 2026-11-19 | `partial` | Manual `S` sync: one session, `[http] session close after 35 requests`, `reuse` and `chunked keep`; `/v2/subjects?ids=419` returned 200, 2,199 B; min free heap 22,836 B; `[power] blank after 60002 ms idle`. Remaining: TLS spike numbers, a dropped reused connection, an explicit `/summary` parse check. |
 | `SPEED-07` | Home due count/next review updates within 60 s | `cardputer-adv-dev` | 2026-12-11 | `partial` | Home tick seen: `Offline - 1m old` became `2m old` with no input. A due-bucket crossing was not set up. See 2026-12-11. Earlier: Two native Summary tests; the 60 s Home tick and the offline-clock line still need the hardware run (2026-11-19 v1 pass). |
