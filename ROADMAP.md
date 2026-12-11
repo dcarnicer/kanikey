@@ -12,8 +12,10 @@ all working state, settings and credentials moved to the SD card under
 the STO-05 card-pull rerun); and on 2026-12-10 REV-13 (mark a correct answer
 wrong), REV-14 (hide Wrap up), MEM-31 (per-host root CA subsets) and the
 BT-01 NimBLE probe env landed on main. MEM-03 (pioarduino 55.03.313) is built
-on its branch; on the device its heap matches 55.03.311, but every
-`api.wanikani.com` TLS connect takes about 0.9 s longer, so it is not merged.
+on its branch; on the device its heap matches 55.03.311. Its TLS connects
+looked 0.9 s slower, but on 2026-12-11 that was traced to the open serial
+monitor (3.3.13's USB-CDC driver interrupts on every host poll); with the port
+closed it is as fast. It is planned for after v0.3.0.
 Product scope and UX live in [docs/design.md](docs/design.md),
 [docs/ux.md](docs/ux.md) and [docs/api-sync.md](docs/api-sync.md).
 
@@ -812,7 +814,7 @@ round 2.
 | Typo policy | REV-02 | WaniKani close-answer acceptance / Strict | partial (2026-12-11): Default and Strict passed; lesson-quiz repeat not run |
 | Review options | REV-04, REV-05, REV-06, REV-07, REV-08, REV-09, REV-10, REV-11, REV-12 | Orders, wrong C/A, wrap up, auto-advance, details on wrong, back-to-back, input editing, summary list, minimal header | REV-05/07/09/10/12 done; REV-04/06/08/11 partial (2026-12-11): C/A passed, journal/practice, blank guard, order checks and real SRS stages not run |
 | Review options (specified 2026-11-22) | REV-13, REV-14 | Mark a correct answer wrong (R13, Off by default); hide Wrap up (R14, shown by default) | REV-14 done (hardware 2026-12-10); REV-13 done (undo passed on hardware 2026-12-10; the sent `incorrect_meaning_answers: 1` seen on the dev log server 2026-12-11) |
-| Pioarduino 55.03.313 (specified 2026-11-22) | MEM-03 | Arduino 3.3.13 bump, WebServer hardening, `patch_pioarduino_cache.py` check, paperdiy-reader in step | built on `spec/MEM-03-pioarduino-313` (2026-12-10: needs PlatformIO 6.2; release −4.5 KB flash, +1.3 KB static RAM); device-measured 2026-12-10: heap neutral, but each `api.wanikani.com` TLS connect takes ~0.9 s longer, so not merged |
+| Pioarduino 55.03.313 (specified 2026-11-22) | MEM-03 | Arduino 3.3.13 bump, WebServer hardening, `patch_pioarduino_cache.py` check, paperdiy-reader in step | built on `spec/MEM-03-pioarduino-313` (2026-12-10: needs PlatformIO 6.2; release −4.5 KB flash, +1.3 KB static RAM); device-measured 2026-12-10: heap neutral; the 0.9 s TLS slowdown was the open serial monitor (2026-12-11), not 3.3.13; merge after v0.3.0 |
 | State on the SD card (specified 2026-11-22) | STO-01…STO-07 | Stores, settings and credentials under `/kanikey/`, one-time LittleFS/NVS migration, no-card and card-pull paths | STO-01…04 done on the device; STO-05 review (card-pull rerun pending); STO-06 partial; STO-07 (drop LittleFS) after a release |
 | TLS root CAs per host (2026-12-10) | MEM-31 | Parse only the roots a host chains to; full-set fallback on a verify failure | done (device-checked 2026-12-10: no CA fallback; minimum free heap during a sync +17 KB) |
 | Memory: lazy detail and Wi-Fi policy (2026-12-11) | MEM-22, MEM-32 | Detail-only subject fields load from the card on demand (KKCS v15); Wi-Fi idle-off (60 s Home, 30 s review) and fast rejoin | done (device-checked 2026-12-11: review question 86 → 103 KB free with Wi-Fi up, 136 KB after the idle off) |

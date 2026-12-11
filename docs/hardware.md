@@ -1417,20 +1417,35 @@ the MEM-03 branch).
 9.5 s), `portal stopped`, then the Boot screen `Ready / Press Enter to open
 Home`. Pass for the timer; see the table row.
 
-**MEM-03.** Probe images from the MEM-03 and tlsbench branches, app-only
-writes. Both cores run the CPU at 240 MHz (240.0 cycles per µs against the
-system timer); on 3.3.13 a plain loop takes 17 cycles per iteration against 9
-on 3.3.11, and 9 on both with core 1's interrupts masked. SPI3's DMA
-`trans_done` interrupt (the display bus) stays enabled and pending on 3.3.13.
-Details and the next step in `docs/decisions.md` on the MEM-03 branch.
+**MEM-03.** Probe images from the MEM-03 and tlsbench branches, written
+app-only. Both cores run the CPU at 240 MHz (240.0 cycles per µs against the
+system timer). On 3.3.13 a plain loop took 13–17 cycles per iteration against
+9 on 3.3.11; masking one core-1 interrupt at a time (`irqscan`) showed that
+only `USB_SERIAL_JTAG` brings it back to 9. Arduino 3.3.13's HWCDC enables an
+interrupt on every IN token, and the host polls that endpoint while the serial
+port is open. With the port closed (`benchlater` / `benchshow`):
 
-**Afterwards.** After the last 3.3.11 probe image was written (2026-12-11
-~01:30), the board printed the ROM and bootloader lines and then nothing; it
-did not answer the serial line, the esptool USB reset or openocd
-(`LIBUSB_ERROR_IO`). A second ESP32-S3 board (`44:B1:76:C0:DE:7C`) had appeared
-on the same hub at about that time. The Cardputer needs a manual reset; it then
-needs the main dev image written back (`/tmp/kk-hw/main-fix3031-dev.app.bin`
-at 0x10000).
+| Port | Image | int-loop, cycles | P-256 verify | TLS api.wanikani.com | TLS github.com |
+|---|---|---|---|---|---|
+| open | 3.3.11 | 9.03 | 238 ms | 1,161 ms | 1,280 ms |
+| closed | 3.3.11 | 9.03 | 238 ms | 1,184 ms | 1,266 ms |
+| open | 3.3.13 | 13.15 | 330 ms | 1,572 ms | 1,690 ms |
+| closed | 3.3.13 | 9.04 | 220 ms | 1,073 ms | 1,295 ms |
+
+The 2026-12-10 "TLS ~0.9 s slower" result was the open monitor, not 3.3.13.
+Details in `docs/decisions.md` on the MEM-03 branch. Reopening the port resets
+the chip (`USB_UART_CHIP_RESET`), so `benchlater` keeps its lines in RTC
+memory.
+
+**Device incident.** After one 3.3.11 probe image was written, the board
+printed the ROM and bootloader lines and then nothing; it did not answer the
+serial line, the esptool USB reset or openocd (`LIBUSB_ERROR_IO`). A second
+ESP32-S3 (`44:B1:76:C0:DE:7C`) had appeared on the same hub at about that time.
+The owner put the board in download mode by hand; the next writes and boots
+were normal, so the cause is not known.
+
+**Afterwards.** Main dev image (`39b2509`) written back app-only, sync
+complete (488 reviews, 115 lessons), outbox 0, `Z 120`, recorder stopped.
 
 ## STO-05 hardware checks (pending)
 
