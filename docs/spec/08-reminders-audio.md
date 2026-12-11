@@ -18,11 +18,11 @@ Decision D4 brings Kakehashi's reminders and vocabulary audio into this round. R
 | ID | Title | Priority | Size | Depends on | Wave | Status |
 |---|---|---|---|---|---|---|
 | REM-01 | Spike: timer wake and sound | P2 | M | none | 4 | partial (2026-11-20: timer wake ×3, 544 ms wake, tone 7.9 KB heap; current/ext1 abort pending) |
-| REM-02 | Reminder wake | P2 | M | REM-01, SPEED-02, CFG (M1–M3) | 4 | review (2026-11-20: code + native tests; hardware pending) |
-| REM-03 | Sounds | P3 | S | REM-01, REM-02, CFG (M4, M5) | 4 | review (2026-11-20: code; four cues played on hardware, heap one-off 7.9 KB; listening pending) |
-| AUD-01 | Spike: vocabulary audio | P2 | M | none | 4 | partial (2026-11-06: parser + speaker) |
-| AUD-02 | Audio cache on SD | P3 | M | AUD-01, SPEED-04, CFG (M7) | 4 | review (2026-11-20: batch prefetch hook; 5/5 clips in 3.8 s on hardware) |
-| AUD-03 | Playback | P3 | M | AUD-01, AUD-02, CFG (M6, M7) | 4 | review (2026-11-20: minimp3 on-demand R; three plays on hardware, heap stable; listening/soak/current pending) |
+| REM-02 | Reminder wake | P2 | M | REM-01, SPEED-02, CFG (M1–M3) | 4 | done (2026-11-20: code + native tests; hardware passed 2026-11-20) |
+| REM-03 | Sounds | P3 | S | REM-01, REM-02, CFG (M4, M5) | 4 | partial (2026-11-20: all six cues heard by the owner at both volumes, heap one-off 7.9 KB; key lag with M4 On in a review not seen) |
+| AUD-01 | Spike: vocabulary audio | P2 | M | none | 4 | partial (2026-11-20: 16-28 KB MP3 clips, minimp3 go (MP3 only), ES8311 playback recorded; per-frame decode time and OGG sizes not) |
+| AUD-02 | Audio cache on SD | P3 | M | AUD-01, SPEED-04, CFG (M7) | 4 | partial (2026-11-22: batch prefetch 5/5 clips, inline drain on one TLS connection; token-change discard, offline batch, card cap not recorded) |
+| AUD-03 | Playback | P3 | M | AUD-01, AUD-02, CFG (M6, M7) | 4 | partial (2026-11-20: owner heard MP3 from the lesson card, R in reviews, heap stable; decode time, 100-cycle soak, item-detail R not run) |
 
 ### REM-01 — Spike: timer wake and sound
 
@@ -116,13 +116,13 @@ change; keep `internal_spk = true`. Both share the speaker with AUD-03, whose
 **Docs.** `docs/ux.md` §5.3 (banner + hint) and §5.12 (M1–M3 rows); `docs/api-sync.md` §7 (the summary cache is the only input; no request on a timer wake); `docs/decisions.md` new dated entry (device-local reminder, no push; clock reconstruction across deep sleep); `ROADMAP.md` EXT-09 → REM-02; `docs/hardware.md` from the hardware run.
 
 **Acceptance.**
-- [ ] A timer wake shows the banner without touching Wi-Fi or TLS.
-- [ ] Quiet hours (including across midnight) and the daily fallback are native-tested.
-- [ ] Any key during the 30 s window continues the normal boot; otherwise the device re-arms and sleeps.
-- [ ] No wake loop after a reminder fires; the next wake is strictly later.
-- [ ] M1 = 0 arms no timer; a cold boot behaves exactly as today.
+- [x] A timer wake shows the banner without touching Wi-Fi or TLS.
+- [x] Quiet hours (including across midnight) and the daily fallback are native-tested.
+- [x] Any key during the 30 s window continues the normal boot; otherwise the device re-arms and sleeps.
+- [x] No wake loop after a reminder fires; the next wake is strictly later.
+- [x] M1 = 0 arms no timer; a cold boot behaves exactly as today.
 
-**Dev check (procedure only; not run on hardware).** Dev image
+**Dev check (procedure; run 2026-11-20, results in `docs/hardware.md`).** Dev image
 `cardputer-adv-dev`, with `remind` and the log in [`docs/dev-tools.md`](../dev-tools.md) §2.4.
 1. Send `T` then `C`, which give a dev token and 6 due reviews. Check local time is
    outside M2 quiet hours (22–08 by default) or set M2 Off.
@@ -163,13 +163,13 @@ change; keep `internal_spk = true`. Both share the speaker with AUD-03, whose
 **Docs.** `docs/ux.md` §5.5, §5.7 and §5.12 (M4/M5 rows); `docs/decisions.md` new dated entry that supersedes "2026-10-25 — Audio and stroke order out of v1" for device tones; `docs/hardware.md` (latency and heap); `ROADMAP.md` note under EXT-06.
 
 **Acceptance.**
-- [ ] Sounds are silent until M4 is turned On.
-- [ ] Correct, wrong, session end and the reminder chime are distinct.
+- [x] Sounds are silent until M4 is turned On.
+- [x] Correct, wrong, session end and the reminder chime are distinct.
 - [ ] No tone blocks the loop or delays a key.
-- [ ] M5's Low/Medium/High is stored and applied without a reboot.
+- [x] M5's Low/Medium/High is stored and applied without a reboot.
 - [ ] A no-go in REM-01 marks this task dropped with the reason instead of shipping half of it.
 
-**Dev check (procedure only; not run on hardware).** Dev image
+**Dev check (procedure; run 2026-11-20, results in `docs/hardware.md`).** Dev image
 `cardputer-adv-dev`; commands in [`docs/dev-tools.md`](../dev-tools.md) §2.4. M4 may stay Off.
 1. Send `cue chime`, `cue correct`, `cue wrong`, `cue end` in turn. Each line
    prints `heap before … after …; played 1 (level 128, N ms)`. Each tone must be
@@ -208,8 +208,8 @@ change; keep `internal_spk = true`. Both share the speaker with AUD-03, whose
 - [ ] The exact `pronunciation_audios` shape (url, content_type, voice keys) is written down.
 - [ ] Clip sizes per format and per voice are recorded.
 - [ ] Decoder flash, RAM and decode time are measured on the S3.
-- [ ] The license of the chosen decoder is recorded or rejected.
-- [ ] A go/no-go for AUD-02/AUD-03 is written; a no-go drops them with the reason.
+- [x] The license of the chosen decoder is recorded or rejected.
+- [x] A go/no-go for AUD-02/AUD-03 is written; a no-go drops them with the reason.
 
 ### AUD-02 — Audio cache on SD
 
@@ -450,7 +450,7 @@ clip and playback while offline.
 
 **Acceptance.**
 - [x] Desktop probe records decoder flash/RAM/license and the MP3/OGG sample (2026-11-20).
-- [ ] A real cached MP3 plays offline through the ES8311, with no PSRAM.
+- [x] A real cached MP3 plays offline through the ES8311, with no PSRAM.
 - [ ] Decode is at least 2× real time and the loop keeps its stack/heap gates.
 - [ ] `R` plays the right voice on feedback, item detail and the lesson card.
 - [ ] A missing clip (including OGG-only) is silent, shows `no audio`, and makes no request.

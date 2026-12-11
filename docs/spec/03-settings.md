@@ -5,9 +5,9 @@ Decision D3 turns Settings into a sectioned menu backed by the ARCH-02 registry,
 | ID | Title | Priority | Size | Depends on | Wave | Status |
 |---|---|---|---|---|---|---|
 | CFG-01 | Sectioned settings menu | P1 | M | ARCH-01, ARCH-02 | 2 | done (2026-11-19: merged; hardware passed 2026-12-11) |
-| CFG-02 | Settings registry of record | P1 | M | ARCH-02 | 2 | review (2026-11-19: 48 rows; 50 since R13/R14 on 2026-12-10; hardware smoke partial) |
-| CFG-03 | Reset settings to defaults | P2 | S | CFG-02 | 2 | review (2026-11-19: reset implemented; hardware pending) |
-| CFG-04 | Key help overlay | P2 | S | CFG-01 | 2 | review (2026-11-19: merged; hardware partial) |
+| CFG-02 | Settings registry of record | P1 | M | ARCH-02 | 2 | partial (2026-12-11: one change in six sections survived reboot, 50 rows; fresh-NVS defaults and v0.1.0 order upgrade not run) |
+| CFG-03 | Reset settings to defaults | P2 | S | CFG-02 | 2 | partial (2026-12-11: two-Enter reset, Esc cancel, review lock passed; brightness/timers and a power cycle after reset not run) |
+| CFG-04 | Key help overlay | P2 | S | CFG-01 | 2 | partial (2026-12-11: help on Home, Settings, feedback, lesson, Outbox, Firmware, plain /, Home hint passed; Wi-Fi scan refusal not run) |
 
 **Implementation (2026-11-19).** 48 registry rows (39 keyed, 9 actions) with
 the eight sections, help line, two-way cycling, review lock and Reset
@@ -187,7 +187,7 @@ The tables below are the registry (one per section; `When` is `live`, or `live (
 - [ ] All keys are unique, ≤ 15 characters, match `[a-z0-9._-]`; the six existing keys keep their names.
 - [ ] The existing getters keep working and a stored `order = 1` reads back as R4 `Meaning`.
 - [ ] Changing a value writes NVS once, applies without a reboot and sends no request to WaniKani.
-- [ ] `pio test -e native` passes with the new cases and `pio run -e cardputer-adv` stays inside the flash budget.
+- [x] `pio test -e native` passes with the new cases and `pio run -e cardputer-adv` stays inside the flash budget.
 
 ### CFG-03 — Reset settings to defaults
 
@@ -212,11 +212,11 @@ The tables below are the registry (one per section; `When` is `live`, or `live (
 **Docs.** `docs/ux.md` §5.12 (Reset settings row and confirmation), `ROADMAP.md` SETUP-05 line. `docs/decisions.md` only if the reset semantics differ from the CFG-02 entry.
 
 **Acceptance.**
-- [ ] `System › Reset settings` needs a second `Enter`; `Esc` or any move cancels without a write.
-- [ ] After a reset every row shows the CFG-02 default and the device does not restart.
+- [x] `System › Reset settings` needs a second `Enter`; `Esc` or any move cancels without a write.
+- [x] After a reset every row shows the CFG-02 default and the device does not restart.
 - [ ] Token, Wi-Fi, time zone, cached batch and outbox survive the reset and a power cycle.
 - [ ] Brightness and the display timers follow the defaults immediately.
-- [ ] The row cannot be triggered while a review is active.
+- [x] The row cannot be triggered while a review is active.
 
 ### CFG-04 — Key help overlay
 
@@ -242,9 +242,9 @@ The tables below are the registry (one per section; `When` is `live`, or `live (
 **Docs.** `docs/ux.md` §1 principle 3 (no invisible shortcut, point at `?`), §3.1 key table (add `?` and the Home `Esc: menu` hint), new §3.5 "Help overlay" (chord list per screen), §5.1 Home hint, `ROADMAP.md` "Where we are".
 
 **Acceptance.**
-- [ ] `Shift` + `/` opens the overlay on Home, Settings, review feedback, lesson card/quiz, Outbox and Firmware; `Esc` closes it.
+- [x] `Shift` + `/` opens the overlay on Home, Settings, review feedback, lesson card/quiz, Outbox and Firmware; `Esc` closes it.
 - [ ] The overlay lists only keys that work on that screen and never exceeds 7 rows or 224 px.
-- [ ] `?` is detected from grid position `12,3` plus `gShift`; plain `/` still acts as Right.
+- [x] `?` is detected from grid position `12,3` plus `gShift`; plain `/` still acts as Right.
 - [ ] No key pressed while the overlay is open reaches the screen underneath.
-- [ ] Home shows `Esc: menu` in the hint, in both the normal and outbox variants, without clipping.
+- [x] Home shows `Esc: menu` in the hint, in both the normal and outbox variants, without clipping.
 - [ ] The setup portal, low-battery prompt and sign-out confirm are unaffected.

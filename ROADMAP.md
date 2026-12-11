@@ -25,9 +25,10 @@ wave 3 log; FIX-06 against the slow server on 2026-11-20; FIX-29…31 on
 close not run) and FIX-24 is partial
 ((a)/(b) passed; (c) partial). The rest of round 2 is specified in
 [docs/spec/README.md](docs/spec/README.md); the per-task status tables there
-are authoritative. ARCH, CFG, REV-01/02/03/04/05/06/07/08/09/10/11/12,
-LES-01…LES-06, SETUP-09, ONB-01/02, SPEED-01/02/03/04/05 and SPEED-07 have
-landed and are in review.
+are authoritative. As of 2026-12-11, CFG-01, REV-03/05/07/09/10/12/13/14, LES-06
+and REM-02 are done on hardware. ARCH-01/02/04, SPEED-01…07, CFG-02/03/04,
+REV-01/02/04/06/08/11, LES-01…LES-05, REM-03, AUD-01/02/03 and ONB-01/02 are
+merged with partial hardware passes (the rest is listed in each spec row).
 
 The review loop works on hardware. The 2026-11-19 pass closed the deliberate
 offline boot, the final OUTBOX screen, the 401 gate, the parse-retry path, the
@@ -181,8 +182,8 @@ the 2026-11-19 logs.
 |---:|---|---|---|---|
 | 1 | Radicals and `efontJA_16` removal | Early levels and lessons are incomplete; frees ~468 KB flash | Done except a real low-level radical-only lesson; the synthetic radical lesson UI passed | RAD-04 |
 | 2 | Persistent offline cache | The outbox survives reboot; cached Home/batch now do too | Done: real-account online fetch, deliberate offline reboot and cached session verified (2026-11-19) | CACHE-07 |
-| 3 | Complete lesson flow | List/picker, card, components, quiz, empty state, start and ordering exist; the round-2 browse → quiz → batch-start flow is in review | v1 flow complete; LES-01…LES-06 in review 2026-11-19 (hardware partial); the real low-level run is open | LES-01 |
-| 4 | WaniKani data and preferences | Synonyms, notes, review order, vacation, SRS, review stats, level progress, vocabulary details and related subjects are live; stats and local review history are live; audio remains | Stats/local history done; audio prefetch + `R` playback in review (hardware soak pending) | AUD |
+| 3 | Complete lesson flow | List/picker, card, components, quiz, empty state, start and ordering exist; the round-2 browse → quiz → batch-start flow is in review | v1 flow complete; LES-06 done, LES-01…LES-05 partial on hardware (2026-12-11); the real low-level run is open | LES-01 |
+| 4 | WaniKani data and preferences | Synonyms, notes, review order, vacation, SRS, review stats, level progress, vocabulary details and related subjects are live; stats and local review history are live; audio remains | Stats/local history done; audio prefetch + `R` playback partial on hardware (soak and decode time pending) | AUD |
 | 5 | Outbox and API robustness | Rejected/stuck items, the 50-attempt cap, 429 backoff, parse retries, auth gate and Home/Settings manual sync are in | Code and docs done; OUTBOX (API-01/05), 401 (API-03) and parse retry (API-04) verified 2026-11-19; 429 (API-02) and 403 still pending | — |
 | 6 | Setup, settings and pause | Setup, pause, settings, low battery and error screens work | v1 done; SETUP-09 on-device Wi-Fi is in review 2026-11-19 (scan/password mask smoked; join paths pending) | SETUP-09 |
 | 7 | UI, stats and sync | Accuracy, the SRS bar, sync screen, item detail, level progress and the Stats screen are live | UI palette audited 2026-11-20; device visual check pending | UI-08 |
@@ -207,7 +208,7 @@ real low-level lesson and a real level-up.
 |---:|---|---|---|
 | 0 | Close radicals (parallel) | RAD-04 (RAD-02 done) | Real radical prompts and a radical-only lesson |
 | 1 | Offline cache | CACHE-05 → CACHE-07, TNG-04, TNG-05 | Review and Home work after reboot without network (offline boot verified 2026-11-19) |
-| 2 | Complete lessons | LESSON-01 → LESSON-08, WK-02, TNG-03 | v1 flow complete; LES-01/02/03 batch flow in review (hardware pending) |
+| 2 | Complete lessons | LESSON-01 → LESSON-08, WK-02, TNG-03 | v1 flow complete; LES-01…LES-05 batch flow partial on hardware (2026-12-11), LES-06 done |
 | 3 | Setup and device UX | TNG-02 (done) | OTA release path (setup/settings complete) |
 | 4 | WaniKani data and detail | WK-11 (WK-01/03/04/05/06/07/08/09/10 done) | Forecast, SRS, level stats and local history/streak done |
 | 5 | API robustness | API-07 (API-01/02/03/04/05/06 done) | OUTBOX/401/parse retry verified 2026-11-19; 429 (API-02) and 403 pending |
@@ -802,33 +803,34 @@ round 2.
 | EXT-03 | STUDY-01, STUDY-02 | Critical items and leeches | done (2026-11-06) |
 | EXT-04 | STUDY-03, STUDY-04, STUDY-05 | Extra study and the offline practice pool | done (2026-11-06) |
 | EXT-05 + WK-11 | STATS-01…STATS-04 | Forecast, history, streak and level progress | done (2026-11-06) |
-| EXT-06 | AUD-01…AUD-03 | Vocabulary audio | review: batch MP3 prefetch, on-demand `R` and M6 autoplay work on hardware; soak/current/listening pending |
-| EXT-09 | REM-01…REM-03 | Device-local reminders and sounds | REM-01 spike partial (timer wake, 544 ms wake, tone heap; current pending); REM-02 and REM-03 in review (hardware pending) |
-| Complete lesson flow | LES-01, LES-02, LES-03, LES-04, LES-05, LES-06 | Browse → batch quiz → confirmed start → order/workload/topic pages | review (2026-11-19; hardware partial) |
-| LESSON-08 | LES-04 | Lesson ordering | review: WaniKani/type groups/interleave; 60-pool check pending |
-| Settings menu | CFG-01, CFG-02, CFG-03, CFG-04 | Eight sections, 49-row registry, reset, help overlay | review (2026-11-19; hardware partial) |
+| EXT-06 | AUD-01…AUD-03 | Vocabulary audio | partial (2026-11-22): batch MP3 prefetch, on-demand `R` and M6 autoplay work on hardware; owner heard clips; decode time, soak, item-detail `R` not run |
+| EXT-09 | REM-01…REM-03 | Device-local reminders and sounds | REM-01 partial (timer wake, 544 ms wake, tone heap; current, ext1 abort pending); REM-02 done (2026-11-20); REM-03 partial (cues heard; key lag in a review not seen) |
+| Complete lesson flow | LES-01, LES-02, LES-03, LES-04, LES-05, LES-06 | Browse → batch quiz → confirmed start → order/workload/topic pages | partial (2026-12-11): LES-06 done; LES-02 quiz passed (L3 Skip not recorded); LES-01/03/04/05 partial (five-card page, real 422, fresh level, L6 not run) |
+| LESSON-08 | LES-04 | Lesson ordering | partial (2026-12-11): L8 type groups and interleave over 60 candidates passed; fresh-level radical-first not run |
+| Settings menu | CFG-01, CFG-02, CFG-03, CFG-04 | Eight sections, 49-row registry, reset, help overlay | partial (2026-12-11): CFG-01 done; CFG-02 survives reboot (fresh-NVS, v0.1.0 upgrade not run); CFG-03 reset passed (brightness after reset not run); CFG-04 help passed except Wi-Fi scan |
 | On-device Wi-Fi | SETUP-09 | 2.4 GHz scan, manual SSID, masked password | review (2026-11-19; scan/password mask smoke) |
-| Review feedback | REV-01, REV-03 | All accepted answers, synonyms, hint line | review (2026-11-19; hardware pending) |
-| Typo policy | REV-02 | WaniKani close-answer acceptance / Strict | review (2026-11-19; hardware pending) |
-| Review options | REV-04, REV-05, REV-06, REV-07, REV-08, REV-09, REV-10, REV-11, REV-12 | Orders, wrong C/A, wrap up, auto-advance, details on wrong, back-to-back, input editing, summary list, minimal header | review (2026-11-19; auto-advance/wrap-up/C/A smokes passed) |
+| Review feedback | REV-01, REV-03 | All accepted answers, synonyms, hint line | partial (2026-12-11): REV-03 done; REV-01 meanings, synonyms and hints passed (on/kun grouping, lesson quiz not seen) |
+| Typo policy | REV-02 | WaniKani close-answer acceptance / Strict | partial (2026-12-11): Default and Strict passed; lesson-quiz repeat not run |
+| Review options | REV-04, REV-05, REV-06, REV-07, REV-08, REV-09, REV-10, REV-11, REV-12 | Orders, wrong C/A, wrap up, auto-advance, details on wrong, back-to-back, input editing, summary list, minimal header | REV-05/07/09/10/12 done; REV-04/06/08/11 partial (2026-12-11): C/A passed, journal/practice, blank guard, order checks and real SRS stages not run |
 | Review options (specified 2026-11-22) | REV-13, REV-14 | Mark a correct answer wrong (R13, Off by default); hide Wrap up (R14, shown by default) | REV-14 done (hardware 2026-12-10); REV-13 done (undo passed on hardware 2026-12-10; the sent `incorrect_meaning_answers: 1` seen on the dev log server 2026-12-11) |
 | Pioarduino 55.03.313 (specified 2026-11-22) | MEM-03 | Arduino 3.3.13 bump, WebServer hardening, `patch_pioarduino_cache.py` check, paperdiy-reader in step | built on `spec/MEM-03-pioarduino-313` (2026-12-10: needs PlatformIO 6.2; release −4.5 KB flash, +1.3 KB static RAM); device-measured 2026-12-10: heap neutral, but each `api.wanikani.com` TLS connect takes ~0.9 s longer, so not merged |
 | State on the SD card (specified 2026-11-22) | STO-01…STO-07 | Stores, settings and credentials under `/kanikey/`, one-time LittleFS/NVS migration, no-card and card-pull paths | STO-01…04 done on the device; STO-05 review (card-pull rerun pending); STO-06 partial; STO-07 (drop LittleFS) after a release |
 | TLS root CAs per host (2026-12-10) | MEM-31 | Parse only the roots a host chains to; full-set fallback on a verify failure | done (device-checked 2026-12-10: no CA fallback; minimum free heap during a sync +17 KB) |
 | Memory: lazy detail and Wi-Fi policy (2026-12-11) | MEM-22, MEM-32 | Detail-only subject fields load from the card on demand (KKCS v15); Wi-Fi idle-off (60 s Home, 30 s review) and fast rejoin | done (device-checked 2026-12-11: review question 86 → 103 KB free with Wi-Fi up, 136 KB after the idle off) |
-| Visual pack split | ONB-01, ONB-02 | Font/radical v2 packs, portal download/upload | review (2026-11-19; portal hardware pending) |
-| Submission policy | SPEED-01 | At session end / Every 5 / Immediately, summary send loop | review (2026-11-19; hardware pending) |
-| Light sleep | SPEED-06 | P5/P6 light sleep, timer/key wake, review deadline | review (2026-11-19; timer wake smoke, measurements pending) |
-| Background sync and prefetch | SPEED-02, SPEED-03, SPEED-04 | Quick/full plan, non-modal sync, review prefetch | review (2026-11-19; hardware partial) |
-| TLS transport | SPEED-05 | Keep-alive session, chunked bodies | review (2026-11-19: re-landed with the idle-age fix; manual sync completed with 35 reused requests) |
-| Home clock | SPEED-07 | 60 s Home refresh, offline uptime | review (2026-11-19; hardware pending) |
+| Visual pack split | ONB-01, ONB-02 | Font/radical v2 packs, portal download/upload | partial (2026-11-19): v1 fallback and bad-upload refusal passed; split packs, downloads, valid uploads not run |
+| Submission policy | SPEED-01 | At session end / Every 5 / Immediately, summary send loop | partial (2026-11-20): Immediately, offline queue, Esc stop passed on devhost; Every 5 and moved-up count not run |
+| Light sleep | SPEED-06 | P5/P6 light sleep, timer/key wake, review deadline | partial (2026-11-20): timer wake passed; key/G0 wake, current, first key not run |
+| Background sync and prefetch | SPEED-02, SPEED-03, SPEED-04 | Quick/full plan, non-modal sync, review prefetch | partial (2026-11-19): auto quick sync, recent-cache skip passed; cold wake, mid-sync keys, prefetch not run |
+| TLS transport | SPEED-05 | Keep-alive session, chunked bodies | partial (2026-11-19): re-landed with the idle-age fix; one session, 35 reused requests; timing and dropped-connection retry not run |
+| Home clock | SPEED-07 | 60 s Home refresh, offline uptime | partial (2026-12-11): 60 s Home tick passed; bucket crossing and battery refresh not run |
 
 The other spec groups are tracked in `docs/spec`: ARCH (controllers, settings
 registry, local stores, screen state), FIX (01-fixes), SPEED (submission/sync),
 CFG (sectioned settings), REV (review options), LES (batch flow), STUDY, STATS,
 REM/AUD, ONB (pack and setup) and DOC (this documentation pass). ARCH-01/02 are
-merged and CFG-01/02/03/04, REV-01/02/03/04/05/06/07/08/09/10/11/12,
-LES-01…LES-06, SETUP-09, ONB-01/02 and SPEED-01/02/03/04/05/07 are in review. The
+merged; CFG-01, REV-03/05/07/09/10/12/13/14, LES-06 and REM-02 are done on
+hardware (2026-12-11), the rest of CFG, REV, LES, SPEED, ONB and AUD are partial
+and SETUP-09 is in review. The
 eight-section Settings menu replaces the flat list; the registry now has 48
 rows after the Account › Wi-Fi action; R13 and R14 made it 50 on 2026-12-10.
 Main has 759 native tests and builds at 1,816,543 B (57.7%) release /

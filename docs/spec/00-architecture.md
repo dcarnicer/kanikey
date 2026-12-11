@@ -4,10 +4,10 @@ These four tasks are wave 1 of round 2: they do not add features, they make the 
 
 | ID | Title | Priority | Size | Depends on | Wave | Status |
 |---|---|---|---|---|---|---|
-| ARCH-01 | Split `app/App.cpp` into controllers | P1 | L | none | 1 (first) | review (2026-11-19: refactor done; hardware smoke partial; +7.5 KB flash) |
-| ARCH-02 | Settings registry | P1 | M | ARCH-01 | 1 (after ARCH-01; ∥ ARCH-03, ARCH-04) | review (2026-11-19: registry + 224 tests; menu/CFG-02 pending) |
+| ARCH-01 | Split `app/App.cpp` into controllers | P1 | L | none | 1 (first) | review (2026-12-11: boot, sync, review, lessons, pause, settings, Outbox passed; sleep/wake, release-image smoke, Tab debug not recorded) |
+| ARCH-02 | Settings registry | P1 | M | ARCH-01 | 1 (after ARCH-01; ∥ ARCH-03, ARCH-04) | review (2026-12-11: registry live; changes in six sections survive reboot; fresh-NVS and v0.1.0 key upgrade not run) |
 | ARCH-03 | Local stores shared by STATS, STUDY and REM | P1 | M | ARCH-01 | 1 (after ARCH-01; ∥ ARCH-02, ARCH-04) | done (2026-11-06) |
-| ARCH-04 | Screen state machine | P2 | M | ARCH-01 | 1 (after ARCH-01; before wave 2 starts) | review (2026-11-19: merged; hardware partial) |
+| ARCH-04 | Screen state machine | P2 | M | ARCH-01 | 1 (after ARCH-01; before wave 2 starts) | review (2026-12-11: Pause/Settings/About return chain passed; sleep, firmware install, low battery, debug routes not run) |
 
 **Implementation (2026-11-19, ARCH-04).** `wk/ScreenModel` now owns the
 `Screen`/`Modal` enums, the `ScreenDef` table and the 4-deep modal stack.
@@ -55,8 +55,8 @@ firmware install, low-battery and debug routes remain.
 **Docs.** `docs/design.md` §9.1 (replace the "`app/App.cpp` holds the application and session state…" sentence with the controller table), `docs/decisions.md` (new dated entry: controller split, shared `AppState`), `ROADMAP.md` (task row).
 
 **Acceptance.**
-- [ ] `app/App.cpp` is under 800 lines and contains only `setup`, `loop`, `draw`, `onKey` and the Home/Boot adapters.
-- [ ] Every module in the Design list exists with the listed functions; no global is declared twice.
+- [x] `app/App.cpp` is under 800 lines and contains only `setup`, `loop`, `draw`, `onKey` and the Home/Boot adapters.
+- [x] Every module in the Design list exists with the listed functions; no global is declared twice.
 - [ ] `draw()` and `onKey()` bodies are unchanged apart from the calls into controllers (diff review).
 - [ ] `pio run -e cardputer-adv` and `-e cardputer-adv-dev` build; release flash is within ±2 KB of `main`.
 - [ ] `pio test -e native` passes with `test_wk.cpp` untouched.
@@ -119,11 +119,11 @@ IDs and section names are the ones CFG-02 uses, so CFG-02 only adds rows. The ro
 **Docs.** `docs/decisions.md` (registry as the single source of setting metadata; generic NVS access), `docs/ux.md` §5.12 (one sentence: rows come from the registry, UI in CFG-01), `ROADMAP.md`.
 
 **Acceptance.**
-- [ ] `wk/SettingsModel` has no Arduino include and runs in `pio test -e native`.
+- [x] `wk/SettingsModel` has no Arduino include and runs in `pio test -e native`.
 - [ ] All seven existing keys and defaults are in the table and unchanged on a device that already stores them.
 - [ ] `settingsAction()` and `drawSettings()` are untouched and still show 13 rows.
 - [ ] NVS is read once at boot; a change performs at most one write and no write when the value is unchanged.
-- [ ] The seven tests above pass.
+- [x] The seven tests above pass.
 
 **Implementation (2026-11-19).** `wk/SettingsModel.{h,cpp}` and
 `wk/SettingsRegistry.cpp` add the pure registry, cache, cycle and validation;
@@ -221,5 +221,5 @@ can coexist.
 - [ ] No `gShowHome`/`gReviewActive`/`gSettingsActive`/… booleans remain; the old names do not appear in `firmware/src`.
 - [ ] `draw()` and `onKey()` are a screen switch plus one modal dispatch, and both match today's order for every reachable state.
 - [ ] Sleep is decided only by `screenCanSleep`.
-- [ ] `wk/ScreenModel` is pure and in the native suite.
+- [x] `wk/ScreenModel` is pure and in the native suite.
 - [ ] Release and dev images build; the hardware checks pass.

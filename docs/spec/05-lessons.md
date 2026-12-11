@@ -4,11 +4,11 @@ Decision D2 (2026-11-01) replaces the per-card start with WaniKani's batch flow:
 
 | ID | Title | Priority | Size | Depends on | Wave | Status |
 |---|---|---|---|---|---|---|
-| LES-01 | Batch browse | P1 | L | ARCH-01 | 2 | review (2026-11-19: browse + selection; hardware smoke pending) |
-| LES-02 | Batch quiz | P1 | M | LES-01 | 2 | review (2026-11-19: batch quiz + L3; hardware smoke pending) |
-| LES-03 | Start the batch | P1 | M | LES-01, LES-02; ARCH-03 (journal, optional) | 2 | review (2026-11-19: confirmed start; hardware smoke pending) |
-| LES-04 | Ordering | P2 | M | LES-01, FIX-08, ARCH-03 | 2 | review (2026-11-19: L2 order; hardware pending) |
-| LES-05 | Workload guard | P2 | S | LES-01, ARCH-02 | 2 | review (2026-11-19: guard + Esc; hardware pending) |
+| LES-01 | Batch browse | P1 | L | ARCH-01 | 2 | partial (2026-12-11: no [lesson] start, paging keys, header and p counter passed; five-card sequence, Space toggle, Esc to list not run) |
+| LES-02 | Batch quiz | P1 | M | LES-01 | 2 | review (2026-11-20: real 5-item quiz, requeue after two mistakes, start confirm, Esc passed; L3 Skip path not recorded) |
+| LES-03 | Start the batch | P1 | M | LES-01, LES-02; ARCH-03 (journal, optional) | 2 | partial (2026-12-11: real start 5 x PUT 200 (Home 120 to 115), simulated 422 and offline text passed; real 422 and journal entry not seen) |
+| LES-04 | Ordering | P2 | M | LES-01, FIX-08, ARCH-03 | 2 | partial (2026-12-11: L8 Radicals>Kanji>Vocab and Interleave over 60 candidates passed; fresh-level radical-first, fetch heap not run) |
+| LES-05 | Workload guard | P2 | S | LES-01, ARCH-02 | 2 | partial (2026-12-11: L4 and L4+L5 guard with Esc passed; L5 alone and L6 not run) |
 | LES-06 | Card pages by topic | P2 | M | LES-01 | 2 | done (2026-11-19: topic pages; hardware passed 2026-12-11) |
 
 **Implementation (2026-11-19).** LES-04 reads `ls.order`: WaniKani is the
@@ -47,11 +47,11 @@ remain.
 **Docs.** `ux.md` §3.3 (key table: `Enter` no longer starts a lesson), §5.8, §5.9; `api-sync.md` §lessons (nothing is sent while browsing); `decisions.md` new dated entry that supersedes "2026-10-28 — Lesson quiz is optional and local-only"; `ROADMAP.md` row 3 and the execution-order paragraph.
 
 **Acceptance.**
-- [ ] `Enter` on a card never calls `PUT /assignments/{id}/start`; the serial log stays free of `[lesson] start` while browsing.
+- [x] `Enter` on a card never calls `PUT /assignments/{id}/start`; the serial log stays free of `[lesson] start` while browsing.
 - [ ] `Space` on the list toggles a row and cannot exceed N; the hint says why.
 - [ ] `Enter` on the last page advances the card, `Left` on page 1 goes back a card, `Esc` returns to the list with the batch intact.
-- [ ] Header shows `2/5 p1/3` and the page count matches the drawn pages.
-- [ ] New native tests pass and both firmware environments build.
+- [x] Header shows `2/5 p1/3` and the page count matches the drawn pages.
+- [x] New native tests pass and both firmware environments build.
 
 ### LES-02 — Batch quiz
 
@@ -72,8 +72,8 @@ remain.
 **Docs.** `ux.md` §5.10 (rewrite: batch quiz, L3, `Esc` to the cards); `decisions.md` (same new entry as LES-01; the old "Lesson quiz is optional and local-only" entry gets a superseded line); `ROADMAP.md` row 3.
 
 **Acceptance.**
-- [ ] The quiz covers every selected item, not just the last card.
-- [ ] A wrong meaning or reading comes back later and the item only completes when both parts are correct.
+- [x] The quiz covers every selected item, not just the last card.
+- [x] A wrong meaning or reading comes back later and the item only completes when both parts are correct.
 - [ ] Feedback and input match the review screens; warnings retry the same part.
 - [ ] L3 = Skip goes from the last card to the start confirmation.
 - [ ] `Esc` returns to the last card and the batch is unchanged.
@@ -97,10 +97,10 @@ remain.
 **Docs.** `ux.md` §5.8/§5.9 (confirmation text, offline text, progress); `api-sync.md` (PUT `/assignments/{id}/start`: 2xx and 422, per-item retry); `ROADMAP.md` row 3.
 
 **Acceptance.**
-- [ ] No start request is sent before `Enter` on the confirmation.
+- [x] No start request is sent before `Enter` on the confirmation.
 - [ ] 422 is treated as started and does not stop the batch; other errors list the failed items and offer retry.
-- [ ] Started items leave the summary buckets, the snapshot is saved and Home shows the lower count without a sync.
-- [ ] Offline start shows `Needs Wi-Fi — your batch stays here` and the batch is still browsable.
+- [x] Started items leave the summary buckets, the snapshot is saved and Home shows the lower count without a sync.
+- [x] Offline start shows `Needs Wi-Fi — your batch stays here` and the batch is still browsable.
 - [ ] Each successful start writes one journal entry when ARCH-03 exists.
 
 **Implementation (2026-11-19).** The batch flow is live in
@@ -142,8 +142,8 @@ checks.
 **Docs.** `ux.md` §5.8 (ordering and L2); `api-sync.md` (the two-request plan, the body cap and FIX-08); `ROADMAP.md` LESSON-08 marked absorbed by LES-04, row 3 and the execution-order paragraph.
 
 **Acceptance.**
-- [ ] The candidate pool is larger than 10 and the sort sees every candidate.
-- [ ] Default order is level then `lesson_position`; both L2 alternatives are reachable from Settings.
+- [x] The candidate pool is larger than 10 and the sort sees every candidate.
+- [x] Default order is level then `lesson_position`; both L2 alternatives are reachable from Settings.
 - [ ] Only the chosen batch is fetched with details, and no 60-subject vector survives a network call.
 - [ ] Peak heap during `startLessons()` stays within the current budget (log free heap before and after).
 
@@ -169,7 +169,7 @@ checks.
 - [ ] With L4/L5/L6 off nothing changes.
 - [ ] Each threshold alone shows the screen with its reason and the configured limit.
 - [ ] `Enter` continues to the list, `Esc` returns Home without a fetch.
-- [ ] The guard is evaluated before any network request.
+- [x] The guard is evaluated before any network request.
 
 ### LES-06 — Card pages by topic
 
